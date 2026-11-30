@@ -25,4 +25,10 @@ interface Settings {
      * defaults to `false` to match the Gradle detekt plugin's default task. Set `true` to opt in.
      */
     val useTypeResolution: Boolean get() = false
+
+    /**
+     * Extra directories to analyze beside the module's JVM main sources, for example `./test` and `./test@jvm`:
+     * `module.kotlinJavaSources` carries no test sources, and Gradle's detekt scanned the whole `src` tree.
+     */
+    val additionalSources: List<Path> get() = emptyList()
 }
