@@ -1,7 +1,5 @@
 # TAKPacket-SDK
 
-[![Revved up by Develocity](https://img.shields.io/badge/Revved%20up%20by-Develocity-06A0CE?logo=Gradle&labelColor=02303A)](https://community.develocity.cloud/scans?search.rootProjectNames=takpacket-sdk)
-
 Shared libraries for converting ATAK Cursor-on-Target (CoT) XML to Meshtastic's TAKPacketV2 protobuf format and compressing it for LoRa transport using zstd dictionary compression.
 
 This SDK is the single source of truth for CoT conversion and compression across all Meshtastic client platforms. Each language implementation produces interoperable compressed payloads, validated by 51 shared test fixtures and 1,000+ cross-platform tests.
@@ -1083,7 +1081,7 @@ All five language implementations share the same test vectors in `testdata/`:
 
 Run tests for each platform:
 ```bash
-cd kotlin && ./gradlew test
+cd kotlin && ./kotlin test -m takpacket-sdk -p jvm
 cd swift && swift test
 cd csharp && dotnet test
 cd typescript && npm test

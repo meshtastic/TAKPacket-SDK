@@ -32,9 +32,6 @@ dependencies {
 > `org.meshtastic:protobufs` artifact ships transitively; align its version with your app if you
 > already use it.
 
-**JitPack** is a fallback channel:
-`com.github.meshtastic.TAKPacket-SDK:takpacket-sdk-jvm:<tag>`.
-
 ## Quick start
 
 ```kotlin
@@ -125,13 +122,12 @@ hardened against XXE / entity-expansion attacks.
 
 ## Build & test (contributors)
 
-Requires **JDK 21**:
+Built with the Kotlin Toolchain: `./kotlin` provisions its own JDK, and Apple targets build only on macOS.
 
 ```sh
-export JAVA_HOME=/path/to/jdk21
-./gradlew jvmTest                         # JVM unit tests
-./gradlew dokkaGeneratePublicationHtml    # API docs → build/dokka/html
-./gradlew publishToMavenLocal             # local publish (resolves as org.meshtastic:takpacket-sdk:<VERSION_NAME>)
+./kotlin test -m takpacket-sdk -p jvm       # JVM unit tests (name the platforms; js and wasmWasi have no test task)
+../scripts/dokka-kotlin.sh build/dokka/html  # API docs
+KOTLIN_CLI_JAVA_OPTIONS=-Dmaven.repo.local=/tmp/tak-m2 ./kotlin publish mavenLocal   # stage org.meshtastic:takpacket-sdk:<version> (unsigned)
 ```
 
 See the repository [CONTRIBUTING guide](https://github.com/meshtastic/TAKPacket-SDK/blob/main/CONTRIBUTING.md)

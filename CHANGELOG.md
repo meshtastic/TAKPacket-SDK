@@ -8,6 +8,12 @@ One version covers all five bindings, so a release is a single tag and a single 
 
 ## [Unreleased]
 
+### Changed
+
+- Kotlin: the build moves from Gradle to the Kotlin Toolchain (`./kotlin`). The published
+  coordinates and public API are unchanged. JitPack (`com.github.meshtastic.TAKPacket-SDK`) is
+  retired: depend on `org.meshtastic:takpacket-sdk` from Maven Central.
+
 ## [0.11.0] - 2026-11-28
 
 ### Breaking
