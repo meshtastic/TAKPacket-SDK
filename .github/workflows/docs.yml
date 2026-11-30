@@ -15,7 +15,8 @@ on:
     paths:
       - "kotlin/**/*.kt"
       - "kotlin/module.md"
-      - "kotlin/build.gradle.kts"
+      - "kotlin/*/module.yaml"
+      - "scripts/dokka-kotlin.sh"
       - "swift/Sources/**"
       - "Package.swift"
       - "swift/Package.swift"
@@ -49,19 +50,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
+      # The Dokka 2.3.0 CLI and its plugin jars are fetched and checksum-pinned by the script.
       - name: Build Dokka HTML
-        working-directory: kotlin
-        env:
-          # Scoped to this step: the Develocity plugin reads it directly,
-          # and no other step in this job needs the credential.
-          DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-        run: ./gradlew dokkaGeneratePublicationHtml --quiet
+        run: scripts/dokka-kotlin.sh kotlin/build/dokka/html
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs-kotlin

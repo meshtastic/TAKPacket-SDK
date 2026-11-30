@@ -51,53 +51,17 @@ check_runtime() {
     return 0
 }
 
-find_java() {
-    # Prefer JDK 17-21 (what Kotlin/Gradle support), then fall back to any JDK
-    for jdk in \
-        /opt/homebrew/opt/openjdk@17/bin \
-        /opt/homebrew/opt/openjdk@21/bin \
-        /opt/homebrew/opt/openjdk@20/bin \
-        /opt/homebrew/opt/openjdk@19/bin \
-        /opt/homebrew/opt/openjdk@18/bin \
-        /usr/local/opt/openjdk@17/bin \
-        /usr/local/opt/openjdk@21/bin; do
-        if [ -x "$jdk/java" ]; then
-            export JAVA_HOME="${jdk%/bin}"
-            export PATH="$jdk:$PATH"
-            log "Found Java at $jdk"
-            return 0
-        fi
-    done
-    # Check SDKMAN
-    if [ -d "$HOME/.sdkman/candidates/java/current/bin" ]; then
-        export JAVA_HOME="$HOME/.sdkman/candidates/java/current"
-        export PATH="$JAVA_HOME/bin:$PATH"
-        return 0
-    fi
-    # Fall back to whatever java is on PATH (may be too new)
-    if java -version &>/dev/null 2>&1; then return 0; fi
-    return 1
-}
-
 test_kotlin() {
     log "Testing Kotlin..."
-    if ! find_java; then
-        fail "Kotlin: Java not found. Install JDK 17+ (brew install openjdk) and ensure java is on PATH."
-        return 1
-    fi
     cd "$SCRIPT_DIR/kotlin"
     local rc=0
-    if [ -x ./gradlew ]; then
-        ./gradlew test --quiet 2>&1 || rc=$?
-    else
-        gradle test --quiet 2>&1 || rc=$?
-    fi
+    ./kotlin test -m takpacket-sdk -p jvm 2>&1 || rc=$?
     if [ "$rc" -ne 0 ]; then
         fail "Kotlin: tests failed (exit code $rc)"
         return 1
     fi
     local count
-    count=$(grep -c 'testcase' build/test-results/test/*.xml 2>/dev/null | awk -F: '{sum+=$2} END{print sum}')
+    count=$(grep -c 'testcase' build/reports/takpacket-sdk/jvm/TEST-*.xml 2>/dev/null | awk -F: '{sum+=$2} END{print sum}')
     pass "Kotlin: $count tests"
 }
 
@@ -235,9 +199,9 @@ stamp_version() {
     ver=$(read_version)
     log "Stamping version $ver into all platform configs..."
 
-    # Kotlin - build.gradle.kts
-    sed -i '' "s/version = \"[^\"]*\"/version = \"$ver\"/" "$SCRIPT_DIR/kotlin/build.gradle.kts"
-    echo "  kotlin/build.gradle.kts"
+    # Kotlin - takpacket-sdk/module.yaml (settings.publishing.version)
+    sed -i '' -E "/^  publishing:/,/^    version:/ s/^(    version:).*/\1 $ver/" "$SCRIPT_DIR/kotlin/takpacket-sdk/module.yaml"
+    echo "  kotlin/takpacket-sdk/module.yaml"
 
     # Python - pyproject.toml
     sed -i '' "s/^version = \"[^\"]*\"/version = \"$ver\"/" "$SCRIPT_DIR/python/pyproject.toml"
@@ -302,12 +266,8 @@ build_artifacts() {
     # Kotlin JAR
     log "Building Kotlin JAR..."
     cd "$SCRIPT_DIR/kotlin"
-    if command -v ./gradlew &>/dev/null; then
-        ./gradlew jar --quiet
-    else
-        gradle jar --quiet
-    fi
-    cp build/libs/*.jar "$dist/meshtastic-tak-${ver}.jar"
+    ./kotlin build -m takpacket-sdk -p jvm
+    cp build/tasks/_takpacket-sdk_jarJvm/takpacket-sdk-jvm.jar "$dist/meshtastic-tak-${ver}.jar"
     pass "Kotlin: meshtastic-tak-${ver}.jar"
 
     # Swift source zip
@@ -349,7 +309,7 @@ build_artifacts() {
 clean() {
     log "Cleaning all build artifacts..."
 
-    rm -rf "$SCRIPT_DIR/kotlin/build" "$SCRIPT_DIR/kotlin/.gradle"
+    rm -rf "$SCRIPT_DIR/kotlin/build" "$SCRIPT_DIR/kotlin/.kotlin"
     echo "  kotlin: cleaned"
 
     rm -rf "$SCRIPT_DIR/swift/.build"
