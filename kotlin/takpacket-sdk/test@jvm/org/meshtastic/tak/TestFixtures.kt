@@ -16,19 +16,19 @@ import java.util.stream.Stream
  * `testdata/cot_xml/` and re-run the tests.
  *
  * Note: the fixtures directory is resolved relative to the process working
- * directory, which for a Gradle test run is the Kotlin module root (one level
- * above `testdata/`). All existing tests were already hard-coding
- * `"../testdata/cot_xml/..."` paths, so this matches their behavior.
+ * directory, which for a Toolchain test run is the module directory
+ * (`kotlin/takpacket-sdk`), two levels below `testdata/`. The other file-based
+ * tests hard-code the same `"../../testdata/..."` paths.
  */
 object TestFixtures {
     /** Directory containing the input CoT XML fixtures. */
-    val cotXmlDir: File = File("../testdata/cot_xml")
+    val cotXmlDir: File = File("../../testdata/cot_xml")
 
     /** Directory containing the expected golden compressed wire payloads. */
-    val goldenDir: File = File("../testdata/golden")
+    val goldenDir: File = File("../../testdata/golden")
 
     /** Directory containing the expected intermediate protobuf bytes. */
-    val protobufDir: File = File("../testdata/protobuf")
+    val protobufDir: File = File("../../testdata/protobuf")
 
     /**
      * All fixture filenames including the `.xml` suffix, sorted alphabetically

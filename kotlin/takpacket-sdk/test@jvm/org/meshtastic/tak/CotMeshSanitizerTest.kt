@@ -12,7 +12,7 @@ import java.io.File
  * to lock cross-binding parity.
  */
 class CotMeshSanitizerTest {
-    private val dir = File("../testdata/sanitizer")
+    private val dir = File("../../testdata/sanitizer")
 
     @Test
     fun `strip preserves TAK-Talk voice + marti and removes non-essentials`() {

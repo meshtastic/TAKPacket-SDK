@@ -11,7 +11,7 @@ class MalformedInputTest {
     private val compressor = TakCompressor()
 
     private fun loadMalformed(name: String): ByteArray {
-        val path = File("../testdata/malformed/$name")
+        val path = File("../../testdata/malformed/$name")
         return path.readBytes()
     }
 
@@ -61,7 +61,7 @@ class MalformedInputTest {
     }
 
     private fun regenerateReservedBitsFixtureIfNeeded() {
-        val fixture = File("../testdata/malformed/reserved_bits_set.bin")
+        val fixture = File("../../testdata/malformed/reserved_bits_set.bin")
         // Try decompressing; if it fails, the dictionary changed — regenerate
         try {
             compressor.decompress(fixture.readBytes())
@@ -79,14 +79,14 @@ class MalformedInputTest {
 
     @Test
     fun `rejects XML with DOCTYPE declaration`() {
-        val xml = File("../testdata/malformed/xml_doctype.xml").readText()
+        val xml = File("../../testdata/malformed/xml_doctype.xml").readText()
         val parser = CotXmlParser()
         assertThrows<Exception> { parser.parse(xml) }
     }
 
     @Test
     fun `rejects XML with entity expansion`() {
-        val xml = File("../testdata/malformed/xml_entity_expansion.xml").readText()
+        val xml = File("../../testdata/malformed/xml_entity_expansion.xml").readText()
         val parser = CotXmlParser()
         assertThrows<Exception> { parser.parse(xml) }
     }

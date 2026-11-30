@@ -24,12 +24,12 @@ import kotlin.random.Random
  * `committed fragment goldens match the fragmenter` checks the checked-in files on
  * every run, so a framing change fails here instead of silently rewriting them.
  * Regenerating is opt-in, for a deliberate wire change:
- * `REGENERATE_FRAGMENT_GOLDENS=1 ./gradlew jvmTest --tests "*FragmentGoldenTest*"`.
+ * `REGENERATE_FRAGMENT_GOLDENS=1 ./kotlin test -m takpacket-sdk -p jvm --include-classes org.meshtastic.tak.FragmentGoldenTest`.
  */
 class FragmentGoldenTest {
     private val parser = CotXmlParser()
     private val compressor = TakCompressor()
-    private val fragmentDir = File("../testdata/fragment")
+    private val fragmentDir = File("../../testdata/fragment")
 
     private data class Case(
         val name: String,

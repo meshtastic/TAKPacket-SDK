@@ -255,7 +255,7 @@ class CompressionTest {
         report.appendLine("```")
 
         // Write report
-        val reportFile = File("../testdata/compression-report.md")
+        val reportFile = File("../../testdata/compression-report.md")
         reportFile.writeText(report.toString())
         println("Compression report written to: ${reportFile.absolutePath}")
 

@@ -7,7 +7,7 @@ import kotlin.random.Random
 /**
  * Generates a large corpus of valid TAKPacketV2 protobuf samples for
  * zstd dictionary training. Run with:
- *   ./gradlew test --tests "org.meshtastic.tak.DictionaryTrainingTest.generate training corpus"
+ *   ./kotlin test -m takpacket-sdk -p jvm --include-classes org.meshtastic.tak.DictionaryTrainingTest
  *
  * Then train dictionaries:
  *   zstd --train training_corpus/ -o dict_non_aircraft.zstd --maxdict=16384
@@ -16,7 +16,7 @@ import kotlin.random.Random
 class DictionaryTrainingTest {
     private val parser = CotXmlParser()
     private val rng = Random(42) // deterministic for reproducibility
-    private val outputDir = File("../testdata/training_corpus")
+    private val outputDir = File("../../testdata/training_corpus")
 
     private val callsigns =
         listOf(
