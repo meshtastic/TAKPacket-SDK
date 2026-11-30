@@ -290,10 +290,15 @@ jobs:
             release-artifacts/*
 
       - name: Check Maven Central state
-        # Sonatype rejects a re-upload, so a re-run after a partial release skips the publish.
+        # Sonatype rejects a re-upload, so a re-run after a partial release skips the publish. With
+        # publishingMode manual a finished upload is still pending in the Portal and repo1 shows
+        # nothing, so the GitHub Release, which is created right after the upload, also counts as
+        # published. A run that died between the upload and the Release creates a second pending
+        # deployment on re-run; drop it in the Portal.
         id: central
         env:
           V: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Only a 404 means unpublished; anything else stops the release rather than guess.
           for _ in 1 2 3 4 5; do
@@ -302,7 +307,15 @@ jobs:
             echo "Maven Central POM probe for $V: HTTP $HTTP"
             case "$HTTP" in
               200) echo "published=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
-              404) echo "published=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+              404)
+                if gh release view "v$V" >/dev/null 2>&1; then
+                  echo "::notice::Release v$V exists, so the upload already ran; release it in the Central Portal if it is still pending"
+                  echo "published=true" >> "$GITHUB_OUTPUT"
+                else
+                  echo "published=false" >> "$GITHUB_OUTPUT"
+                fi
+                exit 0
+                ;;
             esac
             sleep 20
           done
