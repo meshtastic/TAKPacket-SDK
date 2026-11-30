@@ -7,8 +7,8 @@ package org.meshtastic.tak
  * As of v0.6.0 the codec is pure-Kotlin on every binding, so the dictionaries
  * are embedded uniformly (no classpath resources, no per-target actual): the
  * bytes come from the generated [EmbeddedDictionaries] object, which the
- * `generateEmbeddedDictionaries` Gradle task emits onto `commonMain` from
- * `kotlin/src/jvmMain/resources/dict_*.zstd` (the single source of truth).
+ * plugins/codegen emits into main from
+ * `kotlin/takpacket-sdk/resources@jvm/dict_*.zstd` (the single source of truth).
  * [DictionaryProvider] sits above this loader and maps dictionary IDs to the
  * canonical resource names.
  */

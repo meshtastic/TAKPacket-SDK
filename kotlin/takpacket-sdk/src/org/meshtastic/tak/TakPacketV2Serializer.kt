@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
  * (`TAKPacketV2.newBuilder().setX(...).build()`) and `.hasXxx()` / `.getXxxValue()`
  * accessors. Wire generates immutable Kotlin data classes with snake_case
  * field names and an `.ADAPTER` for encode/decode. Oneof fields are flattened
- * to nullable properties (`boxOneOfsMinSize = 5000` in build.gradle.kts), so
+ * to nullable properties (`boxOneOfsMinSize = 5000` in the protobufs build), so
  * `proto.chat != null` replaces the old `proto.hasChat()` check. The public
  * API of this class — `serialize(data)` / `deserialize(bytes)` — is unchanged.
  */

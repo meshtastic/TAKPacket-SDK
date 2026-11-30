@@ -92,7 +92,7 @@ no_snapshots() {
   while IFS= read -r path; do
     staged+=("$path")
   done < <(find "$root" -path "*/$version/*" \( -name '*.pom' -o -name '*.module' \) 2>/dev/null)
-  [ ${#staged[@]} -gt 0 ] || die "nothing staged for $version under $root; run publishToMavenLocal first"
+  [ ${#staged[@]} -gt 0 ] || die "nothing staged for $version under $root; run ./kotlin publish mavenLocal first"
   local hits
   hits="$(grep -H -- '-SNAPSHOT' "${staged[@]}" || true)"
   [ -z "$hits" ] || die "$version depends on a -SNAPSHOT:"$'\n'"$hits"

@@ -123,7 +123,7 @@ cd python && .venv/bin/pdoc meshtastic_tak -o docs         # pdoc → python/doc
 cd csharp && docfx docfx.json                              # DocFX → csharp/_site
 ```
 
-The same comments ship through each ecosystem's native channel: the Toolchain's placeholder **javadoc jar** on Maven
+The same comments ship through each ecosystem's native channel: a README-only placeholder **javadoc jar** on Maven
 Central (the Dokka site above is the reference), the **XML doc file** in the NuGet package, the **`.d.ts`** TSDoc in npm, the README as
 the **PyPI** long description, and **DocC** Quick Help in Xcode.
 
