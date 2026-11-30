@@ -51,7 +51,7 @@ private fun runDetekt(
         return
     }
 
-    val inputDirs = commonParameters.sources.sourceDirectories
+    val inputDirs = (commonParameters.sources.sourceDirectories + commonParameters.settings.additionalSources)
         .filter { it.isDirectory() }
         .joinToString(",") // detekt's --input is comma-separated, unlike its --classpath
 
