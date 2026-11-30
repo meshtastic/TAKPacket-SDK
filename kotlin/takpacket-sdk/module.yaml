@@ -3,9 +3,11 @@ product:
   platforms: [jvm, js, wasmJs, wasmWasi, iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, linuxX64, linuxArm64, mingwX64]
 
 # Proto types come from the published protobufs KMP artifact and carry wire-runtime and okio with them. kzstd is the
-# pure-Kotlin zstd codec every target uses, so no target needs a JS or native zstd dependency. Neither is exported:
-# plain dependencies publish at the scope Gradle's `implementation` did.
+# pure-Kotlin zstd codec every target uses, so no target needs a JS or native zstd dependency. Those two are plain
+# dependencies (Gradle's `implementation`). kotlin-stdlib is exported because the public API exposes its types
+# (kotlin.time.Instant, Function0/1), as Gradle's `api` stdlib did; keep its catalog version equal to kotlin.version below.
 dependencies:
+  - $libs.kotlin.stdlib: exported
   - $libs.protobufs
   - $libs.xmlutil.core
   - $libs.kzstd
@@ -20,6 +22,7 @@ plugins:
     enabled: true
     configFile: detekt/detekt.yml
     buildUponDefaultConfig: true
+    additionalSources: [./test, ./test@jvm, ./test@wasmWasi]
 
 settings:
   junit: junit-5
