@@ -5,7 +5,7 @@ name: Bump version
 # from release.yml so the bump is reviewable: merge this PR, then dispatch the
 # Release workflow.
 #
-#   VERSION · kotlin/gradle.properties · python/pyproject.toml ·
+#   VERSION · kotlin/takpacket-sdk/module.yaml · python/pyproject.toml ·
 #   typescript/package.json · csharp/.../Meshtastic.TAK.csproj
 
 on:
@@ -61,7 +61,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          git add VERSION kotlin/gradle.properties python/pyproject.toml \
+          git add VERSION kotlin/takpacket-sdk/module.yaml python/pyproject.toml \
                   typescript/package.json csharp/src/Meshtastic.TAK/Meshtastic.TAK.csproj \
                   CHANGELOG.md
 
@@ -79,7 +79,7 @@ jobs:
           Automated version bump to **${V}** across all five release-coupled sources:
 
           - \`VERSION\`
-          - \`kotlin/gradle.properties\` (\`VERSION_NAME\`)
+          - \`kotlin/takpacket-sdk/module.yaml\` (\`settings.publishing.version\`)
           - \`python/pyproject.toml\`
           - \`typescript/package.json\`
           - \`csharp/src/Meshtastic.TAK/Meshtastic.TAK.csproj\`
