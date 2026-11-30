@@ -35,7 +35,3 @@ indent_style = tab
 
 [*.{sh,bash}]
 indent_size = 2
-
-trim_trailing_whitespace = unset
-indent_style = unset
-indent_size = unset
