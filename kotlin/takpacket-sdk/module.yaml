@@ -1,0 +1,66 @@
+product:
+  type: kmp/lib
+  platforms: [jvm, js, wasmJs, wasmWasi, iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, linuxX64, linuxArm64, mingwX64]
+
+# Proto types come from the published protobufs KMP artifact and carry wire-runtime and okio with them. kzstd is the
+# pure-Kotlin zstd codec every target uses, so no target needs a JS or native zstd dependency. Neither is exported:
+# plain dependencies publish at the scope Gradle's `implementation` did.
+dependencies:
+  - $libs.protobufs
+  - $libs.xmlutil.core
+  - $libs.kzstd
+
+# JUnit itself comes from `settings.junit`; the parameterized-test artifact is not part of it.
+test-dependencies@jvm:
+  - $libs.junit.jupiter.params
+
+plugins:
+  codegen: enabled
+  detekt:
+    enabled: true
+    configFile: detekt/detekt.yml
+    buildUponDefaultConfig: true
+
+settings:
+  junit: junit-5
+  kotlin:
+    version: 2.4.21
+    explicitApi: strict
+    allWarningsAsErrors: true
+    progressiveMode: true
+  # Compiled on JDK 21, emitting Java 17 bytecode against the Java 17 class library, so a consumer on a 17 runtime can
+  # load the jar and a post-17 API fails here rather than at first call.
+  jvm:
+    jdk:
+      version: 21
+    release: 17
+  publishing:
+    enabled: true
+    group: org.meshtastic
+    artifactId: takpacket-sdk
+    version: 0.11.0
+    signArtifacts: true
+    publishSources: true
+    mavenCentral:
+      enabled: true
+      publishingMode: manual
+    pom:
+      name: TAKPacket-SDK
+      description: Cross-platform CoT XML to TAKPacketV2 protobuf conversion with zstd dictionary compression for Meshtastic LoRa mesh transport.
+      url: https://github.com/meshtastic/TAKPacket-SDK
+      licenses:
+        - name: GNU General Public License, Version 3.0
+          url: https://www.gnu.org/licenses/gpl-3.0.html
+      developers:
+        - id: meshtastic
+          name: Meshtastic
+          url: https://meshtastic.org
+      scm:
+        url: https://github.com/meshtastic/TAKPacket-SDK
+        connection: scm:git:git://github.com/meshtastic/TAKPacket-SDK.git
+        developerConnection: scm:git:ssh://git@github.com/meshtastic/TAKPacket-SDK.git
+
+# The release stages signed artifacts here, then checks them before publishing to Central.
+repositories:
+  - url: mavenLocal
+    publish: true
