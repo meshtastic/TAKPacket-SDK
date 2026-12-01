@@ -42,12 +42,12 @@ jobs:
           restore-keys: |
             kotlin-${{ runner.os }}-
 
-      # Kotlin/Native rejects commas and parentheses in test names, and only the iOS test compile shows it.
+      # Kotlin/Native rejects commas and parentheses in test names; only the common tests compile for Native.
       - name: Test names are valid on Kotlin/Native
         run: |
           # shellcheck disable=SC2016 # the backticks are literal: they delimit Kotlin test names
-          if grep -rn 'fun `[^`]*[,()][^`]*`' kotlin/takpacket-sdk/test*/; then
-            echo "::error::Test names in kotlin/takpacket-sdk/test* must not contain commas or parentheses"
+          if grep -rn 'fun `[^`]*[,()][^`]*`' kotlin/takpacket-sdk/test/; then
+            echo "::error::Test names in kotlin/takpacket-sdk/test must not contain commas or parentheses"
             exit 1
           fi
 
