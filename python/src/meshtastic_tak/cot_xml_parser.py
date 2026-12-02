@@ -342,6 +342,29 @@ def _parse_casevac_enum(raw: str, name_map: dict, max_value: int) -> int:
         return as_int
     return 0
 
+
+def _parse_medline_choice(raw: str, name_map: dict, choices: int) -> int:
+    """Parse 9-line Line 6 (security) or Line 7 (HLZ marking).
+
+    ATAK's MedLine stores the selected list position, 0-based
+    (``"" + getSelectedItemPosition()``), so ``security="1"`` is
+    "P - Possible enemy" and ``hlz_marking="2"`` is "C - Smoke" (ATAK-CIV
+    5.5.1.8 output). The proto enums are 1-based with 0 = unspecified, so a
+    number maps to position + 1. Letters and names ("P", "Smoke") are read
+    through ``name_map``.
+    """
+    if not raw:
+        return 0
+    if raw in name_map:
+        return name_map[raw]
+    try:
+        position = int(raw)
+    except ValueError:
+        return 0
+    if 0 <= position < choices:
+        return position + 1
+    return 0
+
 # EmergencyAlert.Type mappings
 _EMERGENCY_TYPE_MAP = {
     "911 Alert": 1, "911": 1,
@@ -990,7 +1013,8 @@ class CotXmlParser:
                 has_casevac_data = True
                 casevac_precedence = _parse_casevac_enum(elem.get("precedence", ""), _PRECEDENCE_MAP, 5)
                 eq = 0
-                if elem.get("none") == "true": eq |= 0x01
+                # ATAK's MedLine writes "equipment_none"; "none" is still read.
+                if elem.get("none") == "true" or elem.get("equipment_none") == "true": eq |= 0x01
                 if elem.get("hoist") == "true": eq |= 0x02
                 if elem.get("extraction_equipment") == "true": eq |= 0x04
                 if elem.get("ventilator") == "true": eq |= 0x08
@@ -1005,8 +1029,8 @@ class CotXmlParser:
                     casevac_ambulatory_patients = int(elem.get("ambulatory", "0"))
                 except ValueError:
                     pass
-                casevac_security = _parse_casevac_enum(elem.get("security", ""), _SECURITY_MAP, 4)
-                casevac_hlz_marking = _parse_casevac_enum(elem.get("hlz_marking", ""), _HLZ_MARKING_MAP, 5)
+                casevac_security = _parse_medline_choice(elem.get("security", ""), _SECURITY_MAP, 4)
+                casevac_hlz_marking = _parse_medline_choice(elem.get("hlz_marking", ""), _HLZ_MARKING_MAP, 5)
                 casevac_zone_marker = elem.get("zone_prot_marker", "")
                 # Both `non_us_military` (older) and `nonus_military` (newer) spellings exist.
                 nationality_keys = {
@@ -1235,16 +1259,9 @@ class CotXmlParser:
             shape.bullseye_bearing_ref = bullseye_bearing_ref
             shape.bullseye_flags = bullseye_flags
             shape.bullseye_uid_ref = bullseye_uid_ref
-        elif has_marker_data:
-            marker = pkt.marker
-            marker.kind = _marker_kind_from_cot_type(cot_type_str, marker_iconset)
-            marker.color = atak_palette.argb_to_team(marker_color_argb)
-            marker.color_argb = marker_color_argb
-            marker.readiness = marker_readiness
-            marker.parent_uid = marker_parent_uid
-            marker.parent_type = marker_parent_type
-            marker.parent_callsign = marker_parent_callsign
-            marker.iconset = marker_iconset
+        # CASEVAC and emergency events are classified by their CoT type and must win over the
+        # generic marker test: ATAK puts a <color> (and a parent <link>) on every CASEVAC, which
+        # would otherwise send it as a plain Marker and drop the whole 9-line.
         elif has_casevac_data:
             c = pkt.casevac
             c.precedence = casevac_precedence
@@ -1293,6 +1310,16 @@ class CotXmlParser:
             e.type = emergency_type_int or _EMERGENCY_TYPE_BY_COT.get(cot_type_str, 0)
             e.authoring_uid = emergency_authoring_uid
             e.cancel_reference_uid = emergency_cancel_reference_uid
+        elif has_marker_data:
+            marker = pkt.marker
+            marker.kind = _marker_kind_from_cot_type(cot_type_str, marker_iconset)
+            marker.color = atak_palette.argb_to_team(marker_color_argb)
+            marker.color_argb = marker_color_argb
+            marker.readiness = marker_readiness
+            marker.parent_uid = marker_parent_uid
+            marker.parent_type = marker_parent_type
+            marker.parent_callsign = marker_parent_callsign
+            marker.iconset = marker_iconset
         elif has_task_data:
             t = pkt.task
             t.task_type = task_type_tag

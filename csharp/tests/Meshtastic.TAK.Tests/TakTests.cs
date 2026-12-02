@@ -225,6 +225,90 @@ public class TakTests
         Assert.Equal("38.90", c.Frequency);
     }
 
+    private static string Medevac(string attrs) =>
+        "<event version=\"2.0\" uid=\"m-1\" type=\"b-r-f-h-c\" time=\"2026-03-15T20:00:00Z\" "
+        + "start=\"2026-03-15T20:00:00Z\" stale=\"2026-03-15T20:10:00Z\" how=\"h-g-i-g-o\">"
+        + "<point lat=\"38.8895\" lon=\"-77.0353\" hae=\"10\" ce=\"10\" le=\"10\"/>"
+        + "<detail><contact callsign=\"MED.1\"/><color argb=\"-1\"/>"
+        + $"<_medevac_ title=\"MED.1\" {attrs}/></detail></event>";
+
+    /// <summary>
+    /// ATAK 5.5.1.8 output (redacted): a &lt;color&gt; and a parent &lt;link&gt; used to send it as a
+    /// plain Marker. Line 6 = "P - Possible enemy" (list position 1), Line 7 = "C - Smoke" (position 2).
+    /// </summary>
+    [Fact]
+    public void Parse_AtakCasevacKeepsItsNineLine()
+    {
+        var pkt = _parser.Parse(LoadXml("casevac_atak"));
+        Assert.Equal(TAKPacketV2.PayloadVariantOneofCase.Casevac, pkt.PayloadVariantCase);
+        var c = pkt.Casevac;
+        Assert.Equal(CasevacReport.Types.Security.PossibleEnemy, c.Security);
+        Assert.Equal(CasevacReport.Types.HlzMarking.Smoke, c.HlzMarking);
+        Assert.Equal(1u, c.UrgentCount);
+        Assert.Equal(2u, c.PriorityCount);
+        Assert.Equal(1u, c.LitterPatients);
+        Assert.Equal(1u, c.AmbulatoryPatients);
+        Assert.Equal(0x02u, c.EquipmentFlags);
+        Assert.Equal(1u, c.UsMilitary);
+        Assert.Equal(1u, c.UsCivilian);
+        Assert.Equal(1u, c.NonUsMilitary);
+        Assert.Equal(1u, c.NonUsCivilian);
+        Assert.Equal(0x01u | 0x04u, c.TerrainFlags);
+        Assert.Equal("N", c.TerrainSlopeDir);
+    }
+
+    [Theory]
+    [InlineData("0", CasevacReport.Types.Security.NoEnemy)]
+    [InlineData("1", CasevacReport.Types.Security.PossibleEnemy)]
+    [InlineData("2", CasevacReport.Types.Security.EnemyInArea)]
+    [InlineData("3", CasevacReport.Types.Security.EnemyInArmedContact)]
+    [InlineData("4", CasevacReport.Types.Security.Unspecified)]
+    [InlineData("P", CasevacReport.Types.Security.PossibleEnemy)]
+    public void Parse_CasevacLine6ReadsAtakPositionsAndLetters(string raw, CasevacReport.Types.Security expected)
+    {
+        Assert.Equal(expected, _parser.Parse(Medevac($"security=\"{raw}\"")).Casevac.Security);
+    }
+
+    [Theory]
+    [InlineData("0", CasevacReport.Types.HlzMarking.Panels)]
+    [InlineData("2", CasevacReport.Types.HlzMarking.Smoke)]
+    [InlineData("4", CasevacReport.Types.HlzMarking.Other)]
+    [InlineData("5", CasevacReport.Types.HlzMarking.Unspecified)]
+    [InlineData("Smoke", CasevacReport.Types.HlzMarking.Smoke)]
+    public void Parse_CasevacLine7ReadsAtakPositionsAndNames(string raw, CasevacReport.Types.HlzMarking expected)
+    {
+        Assert.Equal(expected, _parser.Parse(Medevac($"hlz_marking=\"{raw}\"")).Casevac.HlzMarking);
+    }
+
+    [Fact]
+    public void Casevac_IsRebuiltTheWayAtakReadsIt()
+    {
+        var builder = new CotXmlBuilder();
+        var pkt = _parser.Parse(LoadXml("casevac_atak"));
+        var xml = builder.Build(_compressor.Decompress(_compressor.Compress(pkt)));
+        // ATAK's MedLine reads lines 6 and 7 with Integer.parseInt: list positions, never letters.
+        foreach (var attr in new[] { "security=\"1\"", "hlz_marking=\"2\"", "nonus_military=\"1\"", "nonus_civilian=\"1\"" })
+            Assert.Contains(attr, xml);
+        Assert.DoesNotContain("non_us_", xml);
+        var none = _parser.Parse(Medevac("equipment_none=\"true\""));
+        Assert.Equal(0x01u, none.Casevac.EquipmentFlags);
+        Assert.Contains("equipment_none=\"true\"", builder.Build(none));
+        Assert.Equal(pkt.Casevac, _parser.Parse(xml).Casevac);
+    }
+
+    [Fact]
+    public void Parse_EmergencyWithAColorStaysAnEmergency()
+    {
+        var pkt = _parser.Parse(
+            "<event version=\"2.0\" uid=\"a-9-1-1\" type=\"b-a-o-tbl\" time=\"2026-03-15T20:00:00Z\" "
+            + "start=\"2026-03-15T20:00:00Z\" stale=\"2026-03-15T20:00:10Z\" how=\"m-g\">"
+            + "<point lat=\"38.8895\" lon=\"-77.0353\" hae=\"10\" ce=\"10\" le=\"10\"/>"
+            + "<detail><contact callsign=\"ALPHA-1-Alert\"/><color argb=\"-1\"/>"
+            + "<emergency type=\"911 Alert\">ALPHA-1</emergency></detail></event>");
+        Assert.Equal(TAKPacketV2.PayloadVariantOneofCase.Emergency, pkt.PayloadVariantCase);
+        Assert.Equal(EmergencyAlert.Types.Type.Alert911, pkt.Emergency.Type);
+    }
+
     [Fact]
     public void Parse_Emergency911()
     {

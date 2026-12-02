@@ -690,12 +690,10 @@ class CotXmlBuilder:
         1: "Urgent", 2: "Urgent Surgical", 3: "Priority",
         4: "Routine", 5: "Convenience",
     }
-    _HLZ_MARKING_INT_TO_NAME = {
-        1: "Panels", 2: "Pyro", 3: "Smoke", 4: "None", 5: "Other",
-    }
-    _SECURITY_INT_TO_NAME = {
-        1: "N", 2: "P", 3: "E", 4: "X",
-    }
+    # Lines 6 and 7 go out as ATAK's 0-based list position (enum value - 1),
+    # the form ATAK's MedLine reads; see _emit_casevac.
+    _SECURITY_CHOICES = range(1, 5)
+    _HLZ_MARKING_CHOICES = range(1, 6)
     _EMERGENCY_TYPE_INT_TO_NAME = {
         1: "911 Alert", 2: "Ring The Bell", 3: "In Contact",
         4: "Geo-fence Breached", 5: "Custom", 6: "Cancel",
@@ -711,8 +709,9 @@ class CotXmlBuilder:
     def _emit_casevac(self, lines: list, c) -> None:
         """Append a CASEVAC report's ``<_medevac_>`` element to ``lines``.
 
-        Reverses the medline parse: emits precedence/security/HLZ-marking enums
-        as their ATAK names, the equipment/terrain bitflags as boolean
+        Reverses the medline parse: emits precedence as its name and
+        security/HLZ marking as ATAK's 0-based list position (ATAK's MedLine
+        reads them with Integer.parseInt), the equipment/terrain bitflags as boolean
         attributes, patient counts, free-text situational fields, and a
         ``<zMistsMap>`` of per-patient ``<zMist>`` records. Self-closes the
         element when there are no zMist children. Attribute order matches
@@ -737,7 +736,7 @@ class CotXmlBuilder:
         if c.priority_count > 0: parts.append(f'priority="{c.priority_count}"')
         if c.routine_count > 0: parts.append(f'routine="{c.routine_count}"')
         if c.convenience_count > 0: parts.append(f'convenience="{c.convenience_count}"')
-        if c.equipment_flags & 0x01: parts.append('none="true"')
+        if c.equipment_flags & 0x01: parts.append('equipment_none="true"')
         if c.equipment_flags & 0x02: parts.append('hoist="true"')
         if c.equipment_flags & 0x04: parts.append('extraction_equipment="true"')
         if c.equipment_flags & 0x08: parts.append('ventilator="true"')
@@ -747,14 +746,14 @@ class CotXmlBuilder:
             parts.append(f'equipment_detail="{_esc(c.equipment_detail)}"')
         if c.litter_patients > 0: parts.append(f'litter="{c.litter_patients}"')
         if c.ambulatory_patients > 0: parts.append(f'ambulatory="{c.ambulatory_patients}"')
-        sec = self._SECURITY_INT_TO_NAME.get(c.security)
-        if sec: parts.append(f'security="{sec}"')
-        hlz = self._HLZ_MARKING_INT_TO_NAME.get(c.hlz_marking)
-        if hlz: parts.append(f'hlz_marking="{hlz}"')
+        # A letter ("P") or a name ("Smoke") makes ATAK show its default,
+        # "N - No enemy troops in area".
+        if c.security in self._SECURITY_CHOICES: parts.append(f'security="{c.security - 1}"')
+        if c.hlz_marking in self._HLZ_MARKING_CHOICES: parts.append(f'hlz_marking="{c.hlz_marking - 1}"')
         if c.us_military > 0: parts.append(f'us_military="{c.us_military}"')
         if c.us_civilian > 0: parts.append(f'us_civilian="{c.us_civilian}"')
-        if c.non_us_military > 0: parts.append(f'non_us_military="{c.non_us_military}"')
-        if c.non_us_civilian > 0: parts.append(f'non_us_civilian="{c.non_us_civilian}"')
+        if c.non_us_military > 0: parts.append(f'nonus_military="{c.non_us_military}"')
+        if c.non_us_civilian > 0: parts.append(f'nonus_civilian="{c.non_us_civilian}"')
         if c.epw > 0: parts.append(f'epw="{c.epw}"')
         if c.child > 0: parts.append(f'child="{c.child}"')
         if c.terrain_flags & 0x01: parts.append('terrain_slope="true"')

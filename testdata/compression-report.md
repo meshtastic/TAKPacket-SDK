@@ -1,13 +1,13 @@
 # TAKPacket-SDK Compression Report
-Generated: 2026-11-27 | Dictionary: non-aircraft 512KB + aircraft 4KB (proto-trained, zstd-19)
+Generated: 2026-12-02 | Dictionary: non-aircraft 512KB + aircraft 4KB (proto-trained, zstd-19)
 
 ## Summary
 | Metric | Value |
 |--------|-------|
-| Total test messages | 51 |
+| Total test messages | 52 |
 | 100% under 225B | YES |
-| Median compressed size | 93B |
-| Median compression ratio | 7.1x |
+| Median compressed size | 94B |
+| Median compression ratio | 7.2x |
 | Worst case | 193B (85% of LoRa MTU) |
 
 ## Per-Message Results
@@ -17,6 +17,7 @@ Generated: 2026-11-27 | Dictionary: non-aircraft 512KB + aircraft 4KB (proto-tra
 | aircraft_hostile | a-h-A-M-F-F | 612B | 170B | 123B | 5.0x | aircraft |
 | alert_tic | b-a-o-opn | 407B | 109B | 97B | 4.2x | non-aircraft |
 | casevac | b-r-f-h-c | 594B | 133B | 130B | 4.6x | non-aircraft |
+| casevac_atak | b-r-f-h-c | 1128B | 119B | 112B | 10.1x | non-aircraft |
 | casevac_medline | b-r-f-h-c | 1045B | 177B | 163B | 6.4x | non-aircraft |
 | chat_receipt_delivered | b-t-f-d | 479B | 109B | 75B | 6.4x | non-aircraft |
 | chat_receipt_read | b-t-f-r | 479B | 109B | 75B | 6.4x | non-aircraft |
@@ -101,6 +102,7 @@ drawing_freeform      109B |########################
 taktalk_voice_marti   109B |########################
 pli_stationary        111B |########################
 aircraft_adsb         112B |########################
+casevac_atak          112B |########################
 pli_webtak            112B |########################
 detection_ground_vehicle  115B |#########################
 drawing_polygon       115B |#########################

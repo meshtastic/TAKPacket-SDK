@@ -137,6 +137,24 @@ function parseCasevacEnum(raw: string | undefined, nameMap: Record<string, numbe
   if (!Number.isNaN(asInt) && asInt >= 0 && asInt <= maxValue) return asInt;
   return 0;
 }
+
+/**
+ * Lines 6 (security) and 7 (HLZ marking) of a 9-line. ATAK's MedLine stores
+ * the selected list position, 0-based (`"" + getSelectedItemPosition()`), so
+ * `security="1"` is "P - Possible enemy" and `hlz_marking="2"` is "C - Smoke"
+ * (ATAK-CIV 5.5.1.8 output). The proto enums are 1-based with 0 = unspecified,
+ * so a number maps to position + 1. Letters and names ("P", "Smoke") are read
+ * through `nameMap`.
+ */
+function parseMedlineChoice(raw: string | undefined, nameMap: Record<string, number>, choices: number): number {
+  if (!raw) return 0;
+  const mapped = nameMap[raw];
+  if (mapped !== undefined) return mapped;
+  if (!/^\d+$/.test(raw)) return 0;
+  const position = parseInt(raw, 10);
+  if (position >= 0 && position < choices) return position + 1;
+  return 0;
+}
 const EMERGENCY_TYPE_MAP: Record<string, number> = {
   "911 Alert": 1, "911": 1,
   "Ring The Bell": 2, "Ring the Bell": 2,
@@ -943,7 +961,8 @@ export function parseCotXml(cotXml: string): TAKPacketV2 {
     hasCasevacData = true;
     casevacPrecedence = parseCasevacEnum(medevacElem["@_precedence"], PRECEDENCE_MAP, 5);
     let eq = 0;
-    if (medevacElem["@_none"] === "true") eq |= 0x01;
+    // ATAK's MedLine writes "equipment_none"; "none" is still read.
+    if (medevacElem["@_none"] === "true" || medevacElem["@_equipment_none"] === "true") eq |= 0x01;
     if (medevacElem["@_hoist"] === "true") eq |= 0x02;
     if (medevacElem["@_extraction_equipment"] === "true") eq |= 0x04;
     if (medevacElem["@_ventilator"] === "true") eq |= 0x08;
@@ -952,8 +971,8 @@ export function parseCotXml(cotXml: string): TAKPacketV2 {
     casevacEquipmentFlags = eq;
     casevacLitterPatients = parseInt(medevacElem["@_litter"] ?? "0", 10) || 0;
     casevacAmbulatoryPatients = parseInt(medevacElem["@_ambulatory"] ?? "0", 10) || 0;
-    casevacSecurity = parseCasevacEnum(medevacElem["@_security"], SECURITY_MAP, 4);
-    casevacHlzMarking = parseCasevacEnum(medevacElem["@_hlz_marking"], HLZ_MARKING_MAP, 5);
+    casevacSecurity = parseMedlineChoice(medevacElem["@_security"], SECURITY_MAP, 4);
+    casevacHlzMarking = parseMedlineChoice(medevacElem["@_hlz_marking"], HLZ_MARKING_MAP, 5);
     casevacZoneMarker = medevacElem["@_zone_prot_marker"] ?? "";
     casevacUsMilitary = parseInt(medevacElem["@_us_military"] ?? "0", 10) || 0;
     casevacUsCivilian = parseInt(medevacElem["@_us_civilian"] ?? "0", 10) || 0;
@@ -1290,18 +1309,10 @@ export function parseCotXml(cotXml: string): TAKPacketV2 {
       bullseyeFlags,
       bullseyeUidRef,
     });
-  } else if (hasMarkerData) {
-    pkt.marker = stripZeros<Marker>({
-      kind: markerKindFromCotType(typeStr, markerIconset),
-      color: argbToTeam(markerColorArgb),
-      colorArgb: markerColorArgb,
-      readiness: markerReadiness,
-      parentUid: markerParentUid,
-      parentType: markerParentType,
-      parentCallsign: markerParentCallsign,
-      iconset: markerIconset,
-    });
   } else if (hasCasevacData) {
+    // CASEVAC and emergency events are classified by their CoT type and must win over the
+    // generic marker test: ATAK puts a <color> (and a parent <link>) on every CASEVAC, which
+    // would otherwise send it as a plain Marker and drop the whole 9-line.
     pkt.casevac = stripZeros<CasevacReport>({
       precedence: casevacPrecedence,
       equipmentFlags: casevacEquipmentFlags,
@@ -1344,6 +1355,17 @@ export function parseCotXml(cotXml: string): TAKPacketV2 {
         : (EMERGENCY_TYPE_BY_COT[typeStr] ?? 0),
       authoringUid: emergencyAuthoringUid,
       cancelReferenceUid: emergencyCancelReferenceUid,
+    });
+  } else if (hasMarkerData) {
+    pkt.marker = stripZeros<Marker>({
+      kind: markerKindFromCotType(typeStr, markerIconset),
+      color: argbToTeam(markerColorArgb),
+      colorArgb: markerColorArgb,
+      readiness: markerReadiness,
+      parentUid: markerParentUid,
+      parentType: markerParentType,
+      parentCallsign: markerParentCallsign,
+      iconset: markerIconset,
     });
   } else if (hasTaskData) {
     pkt.task = stripZeros<TaskRequest>({
