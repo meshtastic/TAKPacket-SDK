@@ -1,0 +1,20 @@
+# Both generators write Kotlin into the module: the dictionaries into main, the test fixtures into test.
+tasks:
+  generateEmbeddedDictionaries:
+    action: !org.meshtastic.tak.codegen.generateEmbeddedDictionaries
+      dictionaries: ${module.rootDir}/resources@jvm
+      outputDir: ${taskOutputDir}
+
+  generateInlinedFixtures:
+    action: !org.meshtastic.tak.codegen.generateInlinedFixtures
+      cotXml: ${module.rootDir}/../../testdata/cot_xml
+      golden: ${module.rootDir}/../../testdata/golden
+      protobuf: ${module.rootDir}/../../testdata/protobuf
+      outputDir: ${taskOutputDir}
+
+generated:
+  sources:
+    - directory: ${tasks.generateEmbeddedDictionaries.action.outputDir}
+    - directory: ${tasks.generateInlinedFixtures.action.outputDir}
+      fragment:
+        isTest: true

@@ -14,7 +14,7 @@ import path from "node:path";
 const REPO = process.argv[2];
 if (!REPO) { console.error("usage: node spike.mjs <repo-root>"); process.exit(2); }
 
-const dict = new Uint8Array(fs.readFileSync(path.join(REPO, "kotlin/src/jvmMain/resources/dict_non_aircraft.zstd")));
+const dict = new Uint8Array(fs.readFileSync(path.join(REPO, "kotlin/takpacket-sdk/resources@jvm/dict_non_aircraft.zstd")));
 const ZSTD_MAGIC = [0x28, 0xb5, 0x2f, 0xfd];
 
 const goldenDir = path.join(REPO, "testdata/golden");

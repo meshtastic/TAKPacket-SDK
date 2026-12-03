@@ -1,6 +1,6 @@
 # Codecov configuration — https://docs.codecov.com/docs/codecov-yaml
 #
-# Only the Kotlin binding reports coverage (Kover, JVM target). Kover
+# Only the Kotlin binding reports coverage (Kover agent, JVM target). Kover
 # instruments JVM bytecode; Native/JS/Wasm execution is not counted.
 # The project status GATES on regression (target: auto, ±1% tolerance); the
 # patch status stays advisory to avoid blocking small PRs.

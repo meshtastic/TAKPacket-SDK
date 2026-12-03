@@ -51,8 +51,8 @@ Speed: cm/s (uint32), Course: degrees * 100 (uint32)   # course UNCHANGED in v0.
 ## Build and test
 
 ```bash
-# Kotlin needs JDK 21: export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
-cd kotlin && ./gradlew jvmTest       # NOT `gradle test` — KMP has no root test task
+# Kotlin builds with the Kotlin Toolchain (`./kotlin`, no Gradle); it provisions its own JDK
+cd kotlin && ./kotlin test -m takpacket-sdk -p jvm   # name the platforms: js and wasmWasi have no test task
 cd swift && swift test               # needs Xcode Testing module; `swift build` still compiles in CLI-only envs
 cd python && .venv/bin/python -m pytest -q   # venv has protobuf + zstandard
 cd typescript && npm run build && npm test
@@ -60,9 +60,9 @@ cd csharp && dotnet test
 ./build.sh test                      # all platforms
 
 # Regenerate goldens + report after ANY wire/schema/dict change, then re-run the other 4 suites:
-cd kotlin && ./gradlew jvmTest --tests "*CompressionTest*generate compression report*"
+cd kotlin && ./kotlin test -m takpacket-sdk -p jvm --include-classes org.meshtastic.tak.CompressionTest
 # Publish for local Android consumer testing (consume in Android with -PuseMavenLocal):
-cd kotlin && ./gradlew publishToMavenLocal
+cd kotlin && KOTLIN_CLI_JAVA_OPTIONS=-Dmaven.repo.local=/tmp/tak-m2 ./kotlin publish mavenLocal
 ```
 
 ## When modifying code
@@ -73,12 +73,12 @@ cd kotlin && ./gradlew publishToMavenLocal
 3. Bump the submodule ref in the SDK repo
 4. Kotlin: update `TakPacketV2Data.kt` (data class), `CotXmlParser.kt` (parse branch), `CotXmlBuilder.kt` (emit block), `TakPacketV2Serializer.kt` (Wire bridge)
 5. Create a test fixture XML in `testdata/cot_xml/`
-6. Run `gradle jvmTest` — generates golden files
+6. Run `./kotlin test -m takpacket-sdk -p jvm` from `kotlin/` — generates golden files
 7. Port to other languages following the same parser/builder/serializer pattern
 
 ### Adding a new test fixture
 1. Drop the `.xml` file in `testdata/cot_xml/` — `TestFixtures.kt` auto-discovers it
-2. Run `gradle jvmTest` twice (first run generates goldens, second is steady state)
+2. Run `./kotlin test -m takpacket-sdk -p jvm` twice (first run generates goldens, second is steady state)
 3. Commit the new `.xml`, `.bin`, `.pb`, and updated `compression-report.md`
 
 ### Proto message naming
@@ -114,8 +114,7 @@ Kotlin `TakPacketV2Data` uses camelCase field names. Wire-generated proto types 
 
 ## Things NOT to do
 
-- Don't run `gradle test` — use `gradle jvmTest` (KMP requires target-specific test task)
-- Don't publish the parent JitPack coordinate to Android — use `takpacket-sdk-jvm` directly and exclude `zstd-jni`
+- Don't run `./kotlin test` without `-p` — name the platforms; js and wasmWasi have no test task
 - Don't regenerate Swift proto with bare `protoc --swift_out` — must include `--swift_opt=Visibility=Public`
 - Don't change the `Team.Unspecifed_Color` typo — it's the canonical Wire-generated name
 - Don't retrain dictionaries without coordinating a version bump — new dicts break wire compatibility with old receivers
@@ -158,7 +157,7 @@ clones reliably.
    ```
    Hits on the coord regex with 5+ decimal places, on a non-sequential ANDROID hex ID, or on an RFC 1918 IP, mean it isn't sanitized yet. The sequential `ANDROID-0+\d+` pattern is fine — that's the test-fake convention.
 3. **Add a redaction note** in the commit message: "redacted: coords → DC landmarks; android ids → 000…0NN; LAN IP → 192.0.2.1".
-4. **Regenerate goldens twice.** `gradle jvmTest --tests CompressionTest.generate compression report --rerun-tasks` — the first pass mints `.pb`/`.bin`; rerun to confirm steady state.
+4. **Regenerate goldens twice.** `./kotlin test -m takpacket-sdk -p jvm --include-classes org.meshtastic.tak.CompressionTest` — the first pass mints `.pb`/`.bin`; rerun to confirm steady state.
 5. **Never assume binary blobs auto-sanitize.** Filter-repo's `--replace-text` skips files containing null bytes, so the `.pb` protobuf intermediates and `.bin` golden files retain whatever bytes were generated. After scrubbing the source XML, ALWAYS regenerate the derived binaries.
 
 ### Pre-push self-check

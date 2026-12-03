@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Pure string transforms — no platform, protobuf, or compression dependencies.
 /// This is the Swift binding of the canonical Kotlin `CotMeshSanitizer`
-/// (`kotlin/src/commonMain/kotlin/org/meshtastic/tak/CotMeshSanitizer.kt`).
+/// (`kotlin/takpacket-sdk/src/org/meshtastic/tak/CotMeshSanitizer.kt`).
 ///
 /// Regexes use `[\s\S]` rather than the DOTALL / `.dotMatchesLineSeparators`
 /// flag so behaviour is byte-for-byte identical across all five language

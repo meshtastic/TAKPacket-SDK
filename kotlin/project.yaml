@@ -1,0 +1,9 @@
+modules:
+  - abitool
+  - plugins/codegen
+  - plugins/detekt
+  - takpacket-sdk
+
+plugins:
+  - ./plugins/codegen
+  - ./plugins/detekt
