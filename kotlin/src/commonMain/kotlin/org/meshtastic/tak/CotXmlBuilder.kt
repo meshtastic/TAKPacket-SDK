@@ -96,21 +96,11 @@ public class CotXmlBuilder {
                 4 to "Routine",
                 5 to "Convenience",
             )
-        private val hlzMarkingIntToName =
-            mapOf(
-                1 to "Panels",
-                2 to "Pyro",
-                3 to "Smoke",
-                4 to "None",
-                5 to "Other",
-            )
-        private val securityIntToName =
-            mapOf(
-                1 to "N",
-                2 to "P",
-                3 to "E",
-                4 to "X",
-            )
+
+        // Lines 6 and 7 go out as ATAK's 0-based list position (enum value - 1), the form
+        // ATAK's MedLine reads; see the CasevacReport branch.
+        private val securityChoices = 1..4
+        private val hlzMarkingChoices = 1..5
 
         // --- EmergencyAlert reverse lookups ------------------------------
         private val emergencyTypeIntToName =
@@ -825,7 +815,7 @@ public class CotXmlBuilder {
                 if (payload.routineCount > 0) sb.append(""" routine="${payload.routineCount}"""")
                 if (payload.convenienceCount > 0) sb.append(""" convenience="${payload.convenienceCount}"""")
                 // Equipment bitfield flags
-                if (payload.equipmentFlags and 0x01 != 0) sb.append(""" none="true"""")
+                if (payload.equipmentFlags and 0x01 != 0) sb.append(""" equipment_none="true"""")
                 if (payload.equipmentFlags and 0x02 != 0) sb.append(""" hoist="true"""")
                 if (payload.equipmentFlags and 0x04 != 0) sb.append(""" extraction_equipment="true"""")
                 if (payload.equipmentFlags and 0x08 != 0) sb.append(""" ventilator="true"""")
@@ -836,16 +826,19 @@ public class CotXmlBuilder {
                 }
                 if (payload.litterPatients > 0) sb.append(""" litter="${payload.litterPatients}"""")
                 if (payload.ambulatoryPatients > 0) sb.append(""" ambulatory="${payload.ambulatoryPatients}"""")
-                securityIntToName[payload.security]?.let {
-                    sb.append(""" security="$it"""")
+                // Lines 6 and 7 as ATAK writes and reads them: the 0-based list position.
+                // ATAK's MedLine parses these with Integer.parseInt, so a letter ("P") or a
+                // name ("Smoke") makes it show its default, "N - No enemy troops in area".
+                if (payload.security in securityChoices) {
+                    sb.append(""" security="${payload.security - 1}"""")
                 }
-                hlzMarkingIntToName[payload.hlzMarking]?.let {
-                    sb.append(""" hlz_marking="$it"""")
+                if (payload.hlzMarking in hlzMarkingChoices) {
+                    sb.append(""" hlz_marking="${payload.hlzMarking - 1}"""")
                 }
                 if (payload.usMilitary > 0) sb.append(""" us_military="${payload.usMilitary}"""")
                 if (payload.usCivilian > 0) sb.append(""" us_civilian="${payload.usCivilian}"""")
-                if (payload.nonUsMilitary > 0) sb.append(""" non_us_military="${payload.nonUsMilitary}"""")
-                if (payload.nonUsCivilian > 0) sb.append(""" non_us_civilian="${payload.nonUsCivilian}"""")
+                if (payload.nonUsMilitary > 0) sb.append(""" nonus_military="${payload.nonUsMilitary}"""")
+                if (payload.nonUsCivilian > 0) sb.append(""" nonus_civilian="${payload.nonUsCivilian}"""")
                 if (payload.epw > 0) sb.append(""" epw="${payload.epw}"""")
                 if (payload.child > 0) sb.append(""" child="${payload.child}"""")
                 // Terrain bitfield flags

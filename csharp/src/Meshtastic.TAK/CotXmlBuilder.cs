@@ -72,21 +72,10 @@ public class CotXmlBuilder
         [CasevacReport.Types.Precedence.Routine] = "Routine",
         [CasevacReport.Types.Precedence.Convenience] = "Convenience",
     };
-    private static readonly Dictionary<CasevacReport.Types.HlzMarking, string> HlzMarkingNames = new()
-    {
-        [CasevacReport.Types.HlzMarking.Panels] = "Panels",
-        [CasevacReport.Types.HlzMarking.PyroSignal] = "Pyro",
-        [CasevacReport.Types.HlzMarking.Smoke] = "Smoke",
-        [CasevacReport.Types.HlzMarking.None] = "None",
-        [CasevacReport.Types.HlzMarking.Other] = "Other",
-    };
-    private static readonly Dictionary<CasevacReport.Types.Security, string> SecurityNames = new()
-    {
-        [CasevacReport.Types.Security.NoEnemy] = "N",
-        [CasevacReport.Types.Security.PossibleEnemy] = "P",
-        [CasevacReport.Types.Security.EnemyInArea] = "E",
-        [CasevacReport.Types.Security.EnemyInArmedContact] = "X",
-    };
+    // Lines 6 and 7 go out as ATAK's 0-based list position (enum value - 1), the form
+    // ATAK's MedLine reads; see the CasevacReport branch.
+    private const int SecurityChoices = 4;
+    private const int HlzMarkingChoices = 5;
 
     // --- EmergencyAlert reverse lookups ---------------------------------
     private static readonly Dictionary<EmergencyAlert.Types.Type, string> EmergencyTypeNames = new()
@@ -712,7 +701,7 @@ public class CotXmlBuilder
         if (c.ConvenienceCount > 0) parts.Add($"convenience=\"{I(c.ConvenienceCount)}\"");
 
         // Equipment bitfield flags
-        if ((c.EquipmentFlags & 0x01) != 0) parts.Add("none=\"true\"");
+        if ((c.EquipmentFlags & 0x01) != 0) parts.Add("equipment_none=\"true\"");
         if ((c.EquipmentFlags & 0x02) != 0) parts.Add("hoist=\"true\"");
         if ((c.EquipmentFlags & 0x04) != 0) parts.Add("extraction_equipment=\"true\"");
         if ((c.EquipmentFlags & 0x08) != 0) parts.Add("ventilator=\"true\"");
@@ -724,15 +713,20 @@ public class CotXmlBuilder
         if (c.LitterPatients > 0) parts.Add($"litter=\"{I(c.LitterPatients)}\"");
         if (c.AmbulatoryPatients > 0) parts.Add($"ambulatory=\"{I(c.AmbulatoryPatients)}\"");
 
-        if (SecurityNames.TryGetValue(c.Security, out var secName))
-            parts.Add($"security=\"{secName}\"");
-        if (HlzMarkingNames.TryGetValue(c.HlzMarking, out var hlzName))
-            parts.Add($"hlz_marking=\"{hlzName}\"");
+        // Lines 6 and 7 as ATAK writes and reads them: the 0-based list position.
+        // ATAK's MedLine parses these with Integer.parseInt, so a letter ("P") or a
+        // name ("Smoke") makes it show its default, "N - No enemy troops in area".
+        var security = (int)c.Security;
+        if (security >= 1 && security <= SecurityChoices)
+            parts.Add($"security=\"{I(security - 1)}\"");
+        var hlzMarking = (int)c.HlzMarking;
+        if (hlzMarking >= 1 && hlzMarking <= HlzMarkingChoices)
+            parts.Add($"hlz_marking=\"{I(hlzMarking - 1)}\"");
 
         if (c.UsMilitary > 0) parts.Add($"us_military=\"{I(c.UsMilitary)}\"");
         if (c.UsCivilian > 0) parts.Add($"us_civilian=\"{I(c.UsCivilian)}\"");
-        if (c.NonUsMilitary > 0) parts.Add($"non_us_military=\"{I(c.NonUsMilitary)}\"");
-        if (c.NonUsCivilian > 0) parts.Add($"non_us_civilian=\"{I(c.NonUsCivilian)}\"");
+        if (c.NonUsMilitary > 0) parts.Add($"nonus_military=\"{I(c.NonUsMilitary)}\"");
+        if (c.NonUsCivilian > 0) parts.Add($"nonus_civilian=\"{I(c.NonUsCivilian)}\"");
         if (c.Epw > 0) parts.Add($"epw=\"{I(c.Epw)}\"");
         if (c.Child > 0) parts.Add($"child=\"{I(c.Child)}\"");
 

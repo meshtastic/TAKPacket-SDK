@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<event version="2.0" uid="8d194b62-9538-4f93-9464-c864e820e367" type="b-r-f-h-c" time="2026-12-02T13:15:23.235Z" start="2026-12-02T13:15:23.235Z" stale="2027-12-02T13:15:23.235Z" how="h-g-i-g-o" access="Undefined">
+  <point lat="38.8895" lon="-77.0353" hae="17.0" ce="9999999.0" le="9999999.0"/>
+  <detail>
+    <status readiness="false"/>
+    <archive/>
+    <link uid="ANDROID-0000000000000001" production_time="2026-12-02T13:10:03.766Z" type="a-f-G-U-C" parent_callsign="ASPEN" relation="p-p"/>
+    <contact callsign="ASPEN.2"/>
+    <archive/>
+    <creator uid="ANDROID-0000000000000001" callsign="ASPEN" time="2026-12-02T13:10:03.766Z" type="a-f-G-U-C"/>
+    <color argb="-1"/>
+    <precisionlocation altsrc="ETOPO2022"/>
+    <_medevac_ litter="1" nonus_civilian="1" us_civilian="1" freq="0.0" ambulatory="1" zone_prot_selection="0" title="MED.1" priority="2" hoist="true" us_military="1" terrain_loose="true" nonus_military="1" medline_remarks="" security="1" hlz_marking="2" terrain_slope="true" casevac="false" urgent="1" terrain_slope_dir="N"/>
+  </detail>
+</event>

@@ -373,6 +373,85 @@ class RoundTripTest {
         assertEquals("CASEVAC-1", packet.callsign)
     }
 
+    /**
+     * A CASEVAC as ATAK 5.5.1.8 sends it (redacted capture). ATAK adds a <color> and a parent
+     * <link>, which used to make the parser send it as a plain Marker without the 9-line.
+     * Line 6 = "P - Possible enemy" (list position 1), Line 7 = "C - Smoke" (position 2).
+     */
+    @Test
+    fun `ATAK CASEVAC keeps its 9-line`() {
+        val packet = parser.parse(loadFixture("casevac_atak.xml"))
+        val c = packet.payload as TakPacketV2Data.Payload.CasevacReport
+        assertEquals(CotXmlParser.SECURITY_POSSIBLE_ENEMY, c.security)
+        assertEquals(CotXmlParser.HLZ_MARKING_SMOKE, c.hlzMarking)
+        assertEquals(1, c.urgentCount)
+        assertEquals(2, c.priorityCount)
+        assertEquals(1, c.litterPatients)
+        assertEquals(1, c.ambulatoryPatients)
+        assertEquals(0x02, c.equipmentFlags, "hoist only")
+        assertEquals(1, c.usMilitary)
+        assertEquals(1, c.usCivilian)
+        assertEquals(1, c.nonUsMilitary)
+        assertEquals(1, c.nonUsCivilian)
+        assertEquals(0x01 or 0x04, c.terrainFlags, "slope + loose")
+        assertEquals("N", c.terrainSlopeDir)
+        assertEquals("MED.1", c.title)
+    }
+
+    @Test
+    fun `CASEVAC lines 6 and 7 read ATAK list positions, letters and names`() {
+        fun line6(v: String) = (parser.parse(medevac("""security="$v"""")).payload as TakPacketV2Data.Payload.CasevacReport).security
+
+        fun line7(v: String) = (parser.parse(medevac("""hlz_marking="$v"""")).payload as TakPacketV2Data.Payload.CasevacReport).hlzMarking
+        assertEquals(CotXmlParser.SECURITY_NO_ENEMY, line6("0"))
+        assertEquals(CotXmlParser.SECURITY_POSSIBLE_ENEMY, line6("1"))
+        assertEquals(CotXmlParser.SECURITY_ENEMY_IN_AREA, line6("2"))
+        assertEquals(CotXmlParser.SECURITY_ENEMY_IN_ARMED_CONTACT, line6("3"))
+        assertEquals(CotXmlParser.SECURITY_UNSPECIFIED, line6("4"))
+        assertEquals(CotXmlParser.SECURITY_POSSIBLE_ENEMY, line6("P"))
+        assertEquals(CotXmlParser.HLZ_MARKING_PANELS, line7("0"))
+        assertEquals(CotXmlParser.HLZ_MARKING_SMOKE, line7("2"))
+        assertEquals(CotXmlParser.HLZ_MARKING_OTHER, line7("4"))
+        assertEquals(CotXmlParser.HLZ_MARKING_UNSPECIFIED, line7("5"))
+        assertEquals(CotXmlParser.HLZ_MARKING_SMOKE, line7("Smoke"))
+        val none = parser.parse(medevac("""equipment_none="true"""")).payload as TakPacketV2Data.Payload.CasevacReport
+        assertEquals(0x01, none.equipmentFlags)
+    }
+
+    @Test
+    fun `CASEVAC is rebuilt the way ATAK reads it`() {
+        val packet = parser.parse(loadFixture("casevac_atak.xml"))
+        val xml = builder.build(compressor.decompress(compressor.compress(packet)))
+        // ATAK's MedLine reads lines 6 and 7 with Integer.parseInt: list positions, never letters.
+        assertTrue(xml.contains("""security="1""""), xml)
+        assertTrue(xml.contains("""hlz_marking="2""""), xml)
+        assertTrue(xml.contains("""nonus_military="1""""), xml)
+        assertTrue(xml.contains("""nonus_civilian="1""""), xml)
+        assertFalse(xml.contains("non_us_"), xml)
+        val none = parser.parse(medevac("""equipment_none="true""""))
+        assertTrue(builder.build(none).contains("""equipment_none="true""""))
+        // And it parses back to the same 9-line.
+        assertEquals(packet.payload, parser.parse(xml).payload)
+    }
+
+    @Test
+    fun `emergency alert with a color stays an emergency`() {
+        val xml =
+            """<event version="2.0" uid="a-9-1-1" type="b-a-o-tbl" time="2026-03-15T20:00:00Z" """ +
+                """start="2026-03-15T20:00:00Z" stale="2026-03-15T20:00:10Z" how="m-g">""" +
+                """<point lat="38.8895" lon="-77.0353" hae="10" ce="10" le="10"/>""" +
+                """<detail><contact callsign="ALPHA-1-Alert"/><color argb="-1"/>""" +
+                """<emergency type="911 Alert">ALPHA-1</emergency></detail></event>"""
+        val e = parser.parse(xml).payload as TakPacketV2Data.Payload.EmergencyAlert
+        assertEquals(CotXmlParser.EMERGENCY_TYPE_ALERT_911, e.type)
+    }
+
+    private fun medevac(attrs: String) =
+        """<event version="2.0" uid="m-1" type="b-r-f-h-c" time="2026-03-15T20:00:00Z" """ +
+            """start="2026-03-15T20:00:00Z" stale="2026-03-15T20:10:00Z" how="h-g-i-g-o">""" +
+            """<point lat="38.8895" lon="-77.0353" hae="10" ce="10" le="10"/>""" +
+            """<detail><contact callsign="MED.1"/><color argb="-1"/><_medevac_ title="MED.1" $attrs/></detail></event>"""
+
     @Test
     fun `Alert TIC parses correctly`() {
         val xml = loadFixture("alert_tic.xml")

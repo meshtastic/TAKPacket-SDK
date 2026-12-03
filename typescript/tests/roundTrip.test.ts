@@ -124,6 +124,62 @@ describe("RoundTrip", () => {
     expect(e.authoringUid).toBeTruthy();
   });
 
+  const medevac = (attrs: string): string =>
+    '<event version="2.0" uid="m-1" type="b-r-f-h-c" time="2026-03-15T20:00:00Z" ' +
+    'start="2026-03-15T20:00:00Z" stale="2026-03-15T20:10:00Z" how="h-g-i-g-o">' +
+    '<point lat="38.8895" lon="-77.0353" hae="10" ce="10" le="10"/>' +
+    `<detail><contact callsign="MED.1"/><color argb="-1"/><_medevac_ title="MED.1" ${attrs}/></detail></event>`;
+
+  // ATAK 5.5.1.8 output (redacted): a <color> and a parent <link> used to send it as a plain
+  // Marker. Line 6 = "P - Possible enemy" (list position 1), Line 7 = "C - Smoke" (position 2).
+  it("casevac_atak keeps its 9-line", () => {
+    const pkt = parseCotXml(loadFixtureXml("casevac_atak"));
+    expect(pkt.marker).toBeFalsy();
+    const c = pkt.casevac as Record<string, number | string>;
+    expect(c).toBeTruthy();
+    expect(c.security).toBe(2); // PossibleEnemy
+    expect(c.hlzMarking).toBe(3); // Smoke
+    expect([c.urgentCount, c.priorityCount]).toEqual([1, 2]);
+    expect([c.litterPatients, c.ambulatoryPatients]).toEqual([1, 1]);
+    expect(c.equipmentFlags).toBe(0x02); // hoist
+    expect([c.usMilitary, c.usCivilian, c.nonUsMilitary, c.nonUsCivilian]).toEqual([1, 1, 1, 1]);
+    expect(c.terrainFlags).toBe(0x01 | 0x04); // slope + loose
+    expect(c.terrainSlopeDir).toBe("N");
+  });
+
+  it("casevac lines 6 and 7 read ATAK list positions, letters and names", () => {
+    const line6 = (v: string) => ((parseCotXml(medevac(`security="${v}"`)).casevac ?? {}) as Record<string, number>).security ?? 0;
+    const line7 = (v: string) => ((parseCotXml(medevac(`hlz_marking="${v}"`)).casevac ?? {}) as Record<string, number>).hlzMarking ?? 0;
+    expect(["0", "1", "2", "3", "4", "P"].map(line6)).toEqual([1, 2, 3, 4, 0, 2]);
+    expect(["0", "2", "4", "5", "Smoke"].map(line7)).toEqual([1, 3, 5, 0, 3]);
+    const none = parseCotXml(medevac('equipment_none="true"')).casevac as Record<string, number>;
+    expect(none.equipmentFlags).toBe(0x01);
+  });
+
+  it("casevac is rebuilt the way ATAK reads it", async () => {
+    const pkt = parseCotXml(loadFixtureXml("casevac_atak"));
+    const xml = buildCotXml(await compressor.decompress(await compressor.compress(pkt)));
+    // ATAK's MedLine reads lines 6 and 7 with Integer.parseInt: list positions, never letters.
+    for (const attr of ['security="1"', 'hlz_marking="2"', 'nonus_military="1"', 'nonus_civilian="1"']) {
+      expect(xml).toContain(attr);
+    }
+    expect(xml).not.toContain("non_us_");
+    expect(buildCotXml(parseCotXml(medevac('equipment_none="true"')))).toContain('equipment_none="true"');
+    expect(parseCotXml(xml).casevac).toEqual(pkt.casevac);
+  });
+
+  it("an emergency alert with a color stays an emergency", () => {
+    const pkt = parseCotXml(
+      '<event version="2.0" uid="a-9-1-1" type="b-a-o-tbl" time="2026-03-15T20:00:00Z" ' +
+        'start="2026-03-15T20:00:00Z" stale="2026-03-15T20:00:10Z" how="m-g">' +
+        '<point lat="38.8895" lon="-77.0353" hae="10" ce="10" le="10"/>' +
+        '<detail><contact callsign="ALPHA-1-Alert"/><color argb="-1"/>' +
+        '<emergency type="911 Alert">ALPHA-1</emergency></detail></event>',
+    );
+    expect(pkt.marker).toBeFalsy();
+    expect((pkt.emergency as Record<string, unknown>).type).toBe(1); // Alert911
+  });
+
   it("emergency_cancel extracts to EmergencyAlert with Cancel type", () => {
     const pkt = parseCotXml(loadFixtureXml("emergency_cancel"));
     expect(pkt.emergency).toBeTruthy();

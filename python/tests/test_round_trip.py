@@ -137,6 +137,67 @@ def test_casevac():
     assert pkt.callsign == "CASEVAC-1"
 
 
+def _medevac(attrs: str) -> str:
+    return (
+        '<event version="2.0" uid="m-1" type="b-r-f-h-c" time="2026-03-15T20:00:00Z" '
+        'start="2026-03-15T20:00:00Z" stale="2026-03-15T20:10:00Z" how="h-g-i-g-o">'
+        '<point lat="38.8895" lon="-77.0353" hae="10" ce="10" le="10"/>'
+        f'<detail><contact callsign="MED.1"/><color argb="-1"/><_medevac_ title="MED.1" {attrs}/></detail></event>'
+    )
+
+
+def test_atak_casevac_keeps_its_9_line():
+    # ATAK 5.5.1.8 output (redacted): a <color> and a parent <link> used to send it as a plain
+    # Marker. Line 6 = "P - Possible enemy" (list position 1), Line 7 = "C - Smoke" (position 2).
+    pkt = parser.parse(load_fixture_xml("casevac_atak"))
+    assert pkt.WhichOneof("payload_variant") == "casevac"
+    c = pkt.casevac
+    assert c.security == 2  # PossibleEnemy
+    assert c.hlz_marking == 3  # Smoke
+    assert (c.urgent_count, c.priority_count) == (1, 2)
+    assert (c.litter_patients, c.ambulatory_patients) == (1, 1)
+    assert c.equipment_flags == 0x02  # hoist
+    assert (c.us_military, c.us_civilian, c.non_us_military, c.non_us_civilian) == (1, 1, 1, 1)
+    assert c.terrain_flags == 0x01 | 0x04  # slope + loose
+    assert c.terrain_slope_dir == "N"
+
+
+def test_casevac_lines_6_and_7_read_atak_positions_letters_and_names():
+    def line6(v):
+        return parser.parse(_medevac(f'security="{v}"')).casevac.security
+
+    def line7(v):
+        return parser.parse(_medevac(f'hlz_marking="{v}"')).casevac.hlz_marking
+
+    assert [line6(v) for v in ("0", "1", "2", "3", "4", "P")] == [1, 2, 3, 4, 0, 2]
+    assert [line7(v) for v in ("0", "2", "4", "5", "Smoke")] == [1, 3, 5, 0, 3]
+    assert parser.parse(_medevac('equipment_none="true"')).casevac.equipment_flags == 0x01
+
+
+def test_casevac_is_rebuilt_the_way_atak_reads_it():
+    pkt = parser.parse(load_fixture_xml("casevac_atak"))
+    xml = builder.build(compressor.decompress(compressor.compress(pkt)))
+    # ATAK's MedLine reads lines 6 and 7 with Integer.parseInt: list positions, never letters.
+    for attr in ('security="1"', 'hlz_marking="2"', 'nonus_military="1"', 'nonus_civilian="1"'):
+        assert attr in xml, xml
+    assert "non_us_" not in xml
+    assert 'equipment_none="true"' in builder.build(parser.parse(_medevac('equipment_none="true"')))
+    assert parser.parse(xml).casevac == pkt.casevac
+
+
+def test_emergency_alert_with_a_color_stays_an_emergency():
+    xml = (
+        '<event version="2.0" uid="a-9-1-1" type="b-a-o-tbl" time="2026-03-15T20:00:00Z" '
+        'start="2026-03-15T20:00:00Z" stale="2026-03-15T20:00:10Z" how="m-g">'
+        '<point lat="38.8895" lon="-77.0353" hae="10" ce="10" le="10"/>'
+        '<detail><contact callsign="ALPHA-1-Alert"/><color argb="-1"/>'
+        '<emergency type="911 Alert">ALPHA-1</emergency></detail></event>'
+    )
+    pkt = parser.parse(xml)
+    assert pkt.WhichOneof("payload_variant") == "emergency"
+    assert pkt.emergency.type == 1  # Alert911
+
+
 def test_alert_tic():
     xml = load_fixture_xml("alert_tic")
     pkt = parser.parse(xml)
