@@ -67,6 +67,7 @@ private fun runDetekt(
     mode: Mode,
 ) {
     val dirs = sourceDirs(moduleDir, settings.includeTests)
+        .filter { settings.sourceSets.isEmpty() || it.name in settings.sourceSets }
     if (dirs.isEmpty()) return
     outputXmlReport?.createParentDirectories()
     val baselineFile = moduleDir.resolve(settings.baselineFile)

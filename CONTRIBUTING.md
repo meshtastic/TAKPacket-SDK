@@ -58,8 +58,7 @@ cd csharp && dotnet test
 Kotlin lint and the public API check (run from `kotlin/`):
 
 ```sh
-./kotlin check detekt -m takpacket-sdk
-ktlint "takpacket-sdk/src/**/*.kt" "takpacket-sdk/test*/**/*.kt"                      # ktlint 1.8.0, as CI runs it
+./kotlin check detekt lint -m takpacket-sdk -m codegen                                # ./kotlin do lintFormat fixes ktlint findings
 ./kotlin build && ./kotlin run -m abitool -- check "$PWD/build" api takpacket-sdk     # macOS only
 ./kotlin build && ./kotlin run -m abitool -- dump "$PWD/build" api takpacket-sdk      # rewrite api/ after an intended change
 ```

@@ -21,6 +21,9 @@ interface Settings {
     /** Analyze test directories (`test`, `test@*`) as well as `src` and `src@*`. */
     val includeTests: Boolean get() = true
 
+    /** When not empty, only these source directories, such as `[src, src@jvm, test]`; absent ones are skipped. */
+    val sourceSets: List<String> get() = emptyList()
+
     /** Enable detekt's ktlint-based formatting rules, and let `./kotlin do detektFormat` apply their fixes. */
     val formatting: Boolean get() = false
 }

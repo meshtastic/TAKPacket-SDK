@@ -1,11 +1,17 @@
 # Vendored from meshtastic/toolchain-plugins by scripts/sync-toolchain-plugins.sh; check with `scripts/sync-toolchain-plugins.sh --check`.
-ref v0.1.0
-commit 6cc5f788ea880a504fee01b21b495dc059bc3c51
+ref v0.1.1
+commit 5eeb79f2d5d9a7c362472d9c0ec9b7bb90e58210
 plugin detekt
+plugin lint
 2791f47db3de608376b57b45a7a2602833e083f360a3e374f70d9675f3b5b4d0  plugins/detekt/.gitattributes
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  plugins/detekt/LICENSE
 d5120ffce1f198ae2cf9c24bce8038281fa7a3a811cb6b93dda148537f8fdb46  plugins/detekt/module.yaml
 188499c962d1a6382ba214acc3cef61807f46635d6e529957018b2d082acc20b  plugins/detekt/plugin.yaml
-3bdaf7b11250e6161edbbe38c32d2996ab93a0e66d96470cc8c04717b605c88d  plugins/detekt/src/Settings.kt
-d33e641a2d5096a94c7bca7a4d4e502064043254d21a4aa0c0725871a1eb8c85  plugins/detekt/src/runDetekt.kt
+9c592ffeb61373af0d5e23b8beb4e76eea878dea3377c0c6e264a9d34f84edde  plugins/detekt/src/Settings.kt
+9ab456ff07251b46bee47298e96e7f48a21186b5b5fa624362661dda403b2952  plugins/detekt/src/runDetekt.kt
+2791f47db3de608376b57b45a7a2602833e083f360a3e374f70d9675f3b5b4d0  plugins/lint/.gitattributes
+ef3227e28e8bebf1c9de9927de8bda5dff3996a970b4d95cf1b00089487376c0  plugins/lint/module.yaml
+bf376c57dd10aea2d716dea26a34b2a367ee77a33e1f81c3b842ddc454f68dab  plugins/lint/plugin.yaml
+05328fd189bfb9bdabcf2beba5cbe6fcef1ba0417621aef103152b19c938738e  plugins/lint/src/Settings.kt
+7754915c6ec96c9d26b51bc83a593a3f44ad4a381c656e04ade8365e37e9c3d9  plugins/lint/src/lint.kt
 0da81e96118191fcfef5b07b90fcd82e6e9983b695f18fa1666ea726f167315e  scripts/sync-toolchain-plugins.sh

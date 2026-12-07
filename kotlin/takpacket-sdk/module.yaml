@@ -22,6 +22,7 @@ plugins:
     enabled: true
     configFile: detekt/detekt.yml
     buildUponDefaultConfig: true
+  lint: enabled
 
 settings:
   kotlin:
