@@ -2,8 +2,8 @@
 # Release gates shared by the release workflow and a maintainer's shell.
 #
 #   scripts/release-checks.sh green-ci <sha> [<check name>...]
-#       Wait for every named check run on <sha> and fail unless each one passed. With no names,
-#       the checks the `main` ruleset requires are used. Needs GH_TOKEN and GITHUB_REPOSITORY.
+#       Wait for every check the `main` ruleset requires on <sha>, plus each named one, and fail
+#       unless each one passed. Needs GH_TOKEN and GITHUB_REPOSITORY.
 #   scripts/release-checks.sh no-snapshots <version>
 #       Fail if any POM or Gradle module staged in $MAVEN_LOCAL (default ~/.m2/repository) for <version> depends on a -SNAPSHOT.
 #       Maven Central rejects such a release only after the tag is already out.
@@ -30,23 +30,24 @@ green_ci() {
   # No mapfile: macOS runners ship Bash 3.2.
   local -a checks=() apps=()
   local name app
-  if [ $# -gt 0 ]; then
-    for name in "$@"; do
-      checks+=("$name")
-      apps+=("")
+  while IFS=$'\t' read -r name app; do
+    [ -n "$name" ] || continue
+    checks+=("$name")
+    apps+=("$app")
+  done < <(gh api "repos/$repo/rules/branches/main" \
+    --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | "\(.context)\t\(.integration_id // "")"')
+  local known i
+  for name in "$@"; do
+    known=false
+    for ((i = 0; i < ${#checks[@]}; i++)); do
+      [ "${checks[$i]}" != "$name" ] || known=true
     done
-  else
-    while IFS=$'\t' read -r name app; do
-      [ -n "$name" ] || continue
-      checks+=("$name")
-      apps+=("$app")
-    done < <(gh api "repos/$repo/rules/branches/main" \
-      --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | "\(.context)\t\(.integration_id // "")"')
-  fi
+    "$known" || { checks+=("$name"); apps+=(""); }
+  done
   [ ${#checks[@]} -gt 0 ] || die "no required checks on main and none named; refusing to release unchecked"
 
   local deadline=$((SECONDS + ${GREEN_CI_TIMEOUT:-2700}))
-  local i check conclusion
+  local check conclusion
   local -a filter
   for ((i = 0; i < ${#checks[@]}; i++)); do
     check="${checks[$i]}"

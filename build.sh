@@ -41,7 +41,7 @@ check_runtime() {
     local name="$1" cmd="$2"
     if ! command -v "$cmd" &>/dev/null; then
         warn "$name: '$cmd' not found. Install it or add to PATH."
-        warn "  Kotlin: brew install openjdk@17 (then export JAVA_HOME)"
+        warn "  Kotlin: nothing to install, kotlin/kotlin provisions the Toolchain and its JDK"
         warn "  Swift:  included with Xcode"
         warn "  Python: brew install python3 && pip3 install pytest protobuf zstandard"
         warn "  Node:   brew install node"

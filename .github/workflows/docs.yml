@@ -1,7 +1,8 @@
 name: Docs
 
 # Builds each binding's API docs, assembles them into one site, and publishes to
-# GitHub Pages at https://meshtastic.github.io/TAKPacket-SDK/.
+# GitHub Pages at https://meshtastic.github.io/TAKPacket-SDK/. A pull request that
+# touches the docs inputs builds every binding's docs without deploying them.
 #
 # ONE-TIME SETUP: a repo admin must set Settings → Pages → Source = "GitHub Actions"
 # for the deploy step to publish.
@@ -10,9 +11,9 @@ on:
   workflow_dispatch:
   release:
     types: [published]
-  push:
+  pull_request:
     branches: [main]
-    paths:
+    paths: &docs-inputs
       - "kotlin/**/*.kt"
       - "kotlin/module.md"
       - "kotlin/*/module.yaml"
@@ -34,15 +35,18 @@ on:
       - "csharp/src/Meshtastic.TAK/Meshtastic.TAK.csproj"
       - "docs/index.html"
       - ".github/workflows/docs.yml"
+  push:
+    branches: [main]
+    paths: *docs-inputs
 
 # Least-privilege defaults; the deploy job needs pages + id-token to publish.
 permissions:
   contents: read
 
-# Never cancel an in-flight Pages deployment.
+# One deployment at a time, never cancelled midway; a newer push to a pull request cancels its own older build.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('docs-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   kotlin:
@@ -157,6 +161,7 @@ jobs:
   deploy:
     name: Assemble & deploy to Pages
     needs: [kotlin, swift, typescript, python, csharp]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write
