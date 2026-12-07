@@ -22,7 +22,6 @@ plugins:
     enabled: true
     configFile: detekt/detekt.yml
     buildUponDefaultConfig: true
-    additionalSources: [./test, ./test@jvm, ./test@wasmWasi]
 
 settings:
   kotlin:

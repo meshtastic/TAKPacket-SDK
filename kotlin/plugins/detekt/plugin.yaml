@@ -1,19 +1,27 @@
+# Adapted from JetBrains' detekt plugin (Apache-2.0, see LICENSE in this directory).
+# detekt over every src and test directory of the module, so it needs no JVM target and checks tests too.
 tasks:
   analyze:
-    action: !org.jetbrains.amper.plugins.detekt.runDetectForOutput
-      commonParameters:
-        settings: ${pluginSettings}
-        sources: ${module.kotlinJavaSources}
-        moduleClasspath: ${module.compileClasspath}
-        detektClasspath:
-          - io.gitlab.arturbosch.detekt:detekt-cli:1.23.8
-      baselineFile: ${module.rootDir}/detekt/baseline.xml
+    action: !org.meshtastic.toolchain.detekt.runDetectForOutput
+      settings: ${pluginSettings}
+      moduleDir: ${module.rootDir}
+      detektClasspath:
+        - io.gitlab.arturbosch.detekt:detekt-cli:1.23.8
+        - io.gitlab.arturbosch.detekt:detekt-formatting:1.23.8
       outputXmlReport: ${taskOutputDir}/report.xml
 
   updateBaseline:
-    action: !org.jetbrains.amper.plugins.detekt.runDetectForBaseline
-      commonParameters: ${analyze.action.commonParameters}
-      outputBaselineFile: ${analyze.action.baselineFile}
+    action: !org.meshtastic.toolchain.detekt.runDetectForBaseline
+      settings: ${pluginSettings}
+      moduleDir: ${module.rootDir}
+      detektClasspath: ${analyze.action.detektClasspath}
+
+  format:
+    action: !org.meshtastic.toolchain.detekt.runDetectForFormat
+      settings: ${pluginSettings}
+      moduleDir: ${module.rootDir}
+      detektClasspath: ${analyze.action.detektClasspath}
+      outputXmlReport: ${taskOutputDir}/report.xml
 
 checks:
   - performedBy: analyze
@@ -22,3 +30,5 @@ checks:
 commands:
   - name: updateDetektBaseline
     performedBy: updateBaseline
+  - name: detektFormat
+    performedBy: format

@@ -63,6 +63,11 @@ jobs:
         working-directory: kotlin
         run: ./kotlin build
 
+      # plugins/ is vendored from meshtastic/toolchain-plugins: change a plugin there, then re-run the sync.
+      - name: Vendored plugins match the lock and upstream
+        working-directory: kotlin
+        run: scripts/sync-toolchain-plugins.sh --verify
+
       - name: Lint (detekt and ktlint)
         working-directory: kotlin
         run: |

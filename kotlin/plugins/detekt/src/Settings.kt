@@ -1,34 +1,26 @@
 /*
- * Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license,
+ * in LICENSE in this directory.
+ * Modified for meshtastic/toolchain-plugins: scans every src and test directory, optional formatting rules.
  */
-
-package org.jetbrains.amper.plugins.detekt
+package org.meshtastic.toolchain.detekt
 
 import org.jetbrains.amper.plugins.Configurable
 import java.nio.file.Path
 
 @Configurable
 interface Settings {
-    /**
-     * Optional path to a detekt.yml configuration file.
-     */
+    /** The detekt config, module-relative, layered on detekt's defaults when [buildUponDefaultConfig] is set. */
     val configFile: Path?
 
-    /**
-     * When using a custom [config file][configFile], the default values are ignored unless you also set this flag.
-     */
     val buildUponDefaultConfig: Boolean get() = false
 
-    /**
-     * Run detekt with type resolution (passes the module's compile classpath via `--classpath`).
-     * Type-resolution rules include known false positives (notably `UnreachableCode`), so this
-     * defaults to `false` to match the Gradle detekt plugin's default task. Set `true` to opt in.
-     */
-    val useTypeResolution: Boolean get() = false
+    /** The baseline, relative to the module directory. */
+    val baselineFile: String get() = "detekt/baseline.xml"
 
-    /**
-     * Extra directories to analyze beside the module's JVM main sources, for example `./test` and `./test@jvm`:
-     * `module.kotlinJavaSources` carries no test sources, and Gradle's detekt scanned the whole `src` tree.
-     */
-    val additionalSources: List<Path> get() = emptyList()
+    /** Analyze test directories (`test`, `test@*`) as well as `src` and `src@*`. */
+    val includeTests: Boolean get() = true
+
+    /** Enable detekt's ktlint-based formatting rules, and let `./kotlin do detektFormat` apply their fixes. */
+    val formatting: Boolean get() = false
 }
