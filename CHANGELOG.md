@@ -8,6 +8,28 @@ One version covers all five bindings, so a release is a single tag and a single 
 
 ## [Unreleased]
 
+### Fixed
+
+- All bindings: a CASEVAC (`b-r-f-h-c`) from ATAK keeps its 9-line. ATAK puts
+  a `<color>` and a parent `<link>` on every CASEVAC, and `CotXmlParser` tested
+  for marker data before CASEVAC data, so the event went out as a plain
+  `Marker` and every 9-line field was dropped (measured with ATAK-CIV 5.5.1.8
+  and Meshtastic Android 2.8.4, #261). CASEVAC and emergency events are now
+  classified by their type before the generic marker test.
+- All bindings: 9-line Lines 6 (security) and 7 (HLZ marking) use ATAK's own
+  encoding, the 0-based position in its list: `security="1"` is "P - Possible
+  enemy" and `hlz_marking="2"` is "C - Smoke". The parser read a number as the
+  enum value, one off, so ATAK's "No enemy" became unspecified and its
+  "Possible enemy" became `NoEnemy`. The builder wrote letters and names
+  (`P`, `Smoke`), which ATAK's MedLine reads with `Integer.parseInt`: a
+  receiving ATAK 5.5.1.8 logged a `NumberFormatException` and showed its
+  default, "N - No enemy troops in area". Letters and names are still read.
+- All bindings: `CotXmlBuilder` writes ATAK's `equipment_none`,
+  `nonus_military` and `nonus_civilian` (it wrote `none`, `non_us_military`
+  and `non_us_civilian`, which ATAK does not read), and `CotXmlParser` reads
+  `equipment_none`. New fixture `casevac_atak.xml` is a redacted ATAK 5.5.1.8
+  capture.
+
 ## [0.11.0] - 2026-11-28
 
 ### Breaking

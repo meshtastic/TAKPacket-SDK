@@ -568,15 +568,19 @@ public class CotXmlParser {
                                 if (reader.getAttributeValue(null, "extraction_equipment") == "true") eq = eq or 0x04
                                 if (reader.getAttributeValue(null, "ventilator") == "true") eq = eq or 0x08
                                 if (reader.getAttributeValue(null, "blood") == "true") eq = eq or 0x10
-                                if (reader.getAttributeValue(null, "none") == "true") eq = eq or 0x01
+                                if (reader.getAttributeValue(null, "none") == "true" ||
+                                    reader.getAttributeValue(null, "equipment_none") == "true"
+                                ) {
+                                    eq = eq or 0x01
+                                }
                                 if (reader.getAttributeValue(null, "equipment_other") == "true") eq = eq or 0x20
                                 casevacEquipmentFlags = eq
                                 casevacLitterPatients =
                                     reader.getAttributeValue(null, "litter")?.toIntOrNull() ?: 0
                                 casevacAmbulatoryPatients =
                                     reader.getAttributeValue(null, "ambulatory")?.toIntOrNull() ?: 0
-                                casevacSecurity = parseCasevacEnum(reader.getAttributeValue(null, "security"), securityMap, 4)
-                                casevacHlzMarking = parseCasevacEnum(reader.getAttributeValue(null, "hlz_marking"), hlzMarkingMap, 5)
+                                casevacSecurity = parseMedlineChoice(reader.getAttributeValue(null, "security"), securityMap, 4)
+                                casevacHlzMarking = parseMedlineChoice(reader.getAttributeValue(null, "hlz_marking"), hlzMarkingMap, 5)
                                 casevacZoneMarker = reader.getAttributeValue(null, "zone_prot_marker") ?: ""
                                 casevacUsMilitary = reader.getAttributeValue(null, "us_military")?.toIntOrNull() ?: 0
                                 casevacUsCivilian = reader.getAttributeValue(null, "us_civilian")?.toIntOrNull() ?: 0
@@ -1159,19 +1163,9 @@ public class CotXmlParser {
                     )
                 }
 
-                hasMarkerData -> {
-                    TakPacketV2Data.Payload.Marker(
-                        kind = markerKindFromCotType(cotTypeStr, markerIconset),
-                        color = AtakPalette.argbToTeam(markerColorArgb),
-                        colorArgb = markerColorArgb,
-                        readiness = markerReadiness,
-                        parentUid = markerParentUid,
-                        parentType = markerParentType,
-                        parentCallsign = markerParentCallsign,
-                        iconset = markerIconset,
-                    )
-                }
-
+                // CASEVAC and emergency events are classified by their CoT type and must win over the
+                // generic marker test: ATAK puts a <color> (and a parent <link>) on every CASEVAC, which
+                // would otherwise send it as a plain Marker and drop the whole 9-line.
                 hasCasevacData -> {
                     TakPacketV2Data.Payload.CasevacReport(
                         precedence = casevacPrecedence,
@@ -1220,6 +1214,19 @@ public class CotXmlParser {
                             },
                         authoringUid = emergencyAuthoringUid,
                         cancelReferenceUid = emergencyCancelReferenceUid,
+                    )
+                }
+
+                hasMarkerData -> {
+                    TakPacketV2Data.Payload.Marker(
+                        kind = markerKindFromCotType(cotTypeStr, markerIconset),
+                        color = AtakPalette.argbToTeam(markerColorArgb),
+                        colorArgb = markerColorArgb,
+                        readiness = markerReadiness,
+                        parentUid = markerParentUid,
+                        parentType = markerParentType,
+                        parentCallsign = markerParentCallsign,
+                        iconset = markerIconset,
                     )
                 }
 
@@ -1839,6 +1846,24 @@ public class CotXmlParser {
             val asInt = raw.toIntOrNull() ?: return 0
             return if (asInt in 0..maxValue) asInt else 0
         }
+
+        /**
+         * Lines 6 (security) and 7 (HLZ marking) of a 9-line. ATAK's MedLine stores the selected
+         * list position, 0-based (`"" + getSelectedItemPosition()`), so `security="1"` is
+         * "P - Possible enemy" and `hlz_marking="2"` is "C - Smoke" (ATAK-CIV 5.5.1.8 output).
+         * The proto enums are 1-based with 0 = unspecified, so a number maps to position + 1.
+         * Letters and names ("P", "Smoke") are read through [nameMap].
+         */
+        private fun parseMedlineChoice(
+            raw: String?,
+            nameMap: Map<String, Int>,
+            choices: Int,
+        ): Int =
+            when {
+                raw.isNullOrEmpty() -> 0
+                raw in nameMap -> nameMap.getValue(raw)
+                else -> raw.toIntOrNull()?.takeIf { it in 0 until choices }?.plus(1) ?: 0
+            }
 
         private val emergencyTypeMap =
             mapOf(

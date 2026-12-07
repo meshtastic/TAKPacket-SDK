@@ -138,6 +138,87 @@ final class RoundTripTests: XCTestCase {
         XCTAssertEqual(packet.callsign, "CASEVAC-1")
     }
 
+    private func medevac(_ attrs: String) -> String {
+        "<event version=\"2.0\" uid=\"m-1\" type=\"b-r-f-h-c\" time=\"2026-03-15T20:00:00Z\" "
+            + "start=\"2026-03-15T20:00:00Z\" stale=\"2026-03-15T20:10:00Z\" how=\"h-g-i-g-o\">"
+            + "<point lat=\"38.8895\" lon=\"-77.0353\" hae=\"10\" ce=\"10\" le=\"10\"/>"
+            + "<detail><contact callsign=\"MED.1\"/><color argb=\"-1\"/>"
+            + "<_medevac_ title=\"MED.1\" \(attrs)/></detail></event>"
+    }
+
+    private func casevac(_ packet: TAKPacketV2) -> CasevacReport? {
+        if case .casevac(let c) = packet.payloadVariant { return c }
+        return nil
+    }
+
+    /// ATAK 5.5.1.8 output (redacted): a <color> and a parent <link> used to send it as a plain
+    /// Marker. Line 6 = "P - Possible enemy" (list position 1), Line 7 = "C - Smoke" (position 2).
+    func testAtakCasevacKeepsItsNineLine() throws {
+        let packet = try parser.parse(try loadFixture("casevac_atak"))
+        guard let c = casevac(packet) else { XCTFail("Expected casevac payload"); return }
+        XCTAssertEqual(c.security, .possibleEnemy)
+        XCTAssertEqual(c.hlzMarking, .smoke)
+        XCTAssertEqual(c.urgentCount, 1)
+        XCTAssertEqual(c.priorityCount, 2)
+        XCTAssertEqual(c.litterPatients, 1)
+        XCTAssertEqual(c.ambulatoryPatients, 1)
+        XCTAssertEqual(c.equipmentFlags, 0x02)
+        XCTAssertEqual(c.usMilitary, 1)
+        XCTAssertEqual(c.usCivilian, 1)
+        XCTAssertEqual(c.nonUsMilitary, 1)
+        XCTAssertEqual(c.nonUsCivilian, 1)
+        XCTAssertEqual(c.terrainFlags, 0x01 | 0x04)
+        XCTAssertEqual(c.terrainSlopeDir, "N")
+    }
+
+    func testCasevacLinesSixAndSevenReadAtakPositionsLettersAndNames() throws {
+        func line6(_ v: String) throws -> CasevacReport.Security? {
+            casevac(try parser.parse(medevac("security=\"\(v)\"")))?.security
+        }
+        func line7(_ v: String) throws -> CasevacReport.HlzMarking? {
+            casevac(try parser.parse(medevac("hlz_marking=\"\(v)\"")))?.hlzMarking
+        }
+        XCTAssertEqual(try line6("0"), .noEnemy)
+        XCTAssertEqual(try line6("1"), .possibleEnemy)
+        XCTAssertEqual(try line6("2"), .enemyInArea)
+        XCTAssertEqual(try line6("3"), .enemyInArmedContact)
+        XCTAssertEqual(try line6("4"), .unspecified)
+        XCTAssertEqual(try line6("P"), .possibleEnemy)
+        XCTAssertEqual(try line7("0"), .panels)
+        XCTAssertEqual(try line7("2"), .smoke)
+        XCTAssertEqual(try line7("4"), .other)
+        XCTAssertEqual(try line7("5"), .unspecified)
+        XCTAssertEqual(try line7("Smoke"), .smoke)
+        XCTAssertEqual(casevac(try parser.parse(medevac("equipment_none=\"true\"")))?.equipmentFlags, 0x01)
+    }
+
+    func testCasevacIsRebuiltTheWayAtakReadsIt() throws {
+        let builder = CotXmlBuilder()
+        let packet = try parser.parse(try loadFixture("casevac_atak"))
+        let xml = builder.build(try compressor.decompress(try compressor.compress(packet)))
+        // ATAK's MedLine reads lines 6 and 7 with Integer.parseInt: list positions, never letters.
+        for attr in ["security=\"1\"", "hlz_marking=\"2\"", "nonus_military=\"1\"", "nonus_civilian=\"1\""] {
+            XCTAssertTrue(xml.contains(attr), xml)
+        }
+        XCTAssertFalse(xml.contains("non_us_"), xml)
+        let none = try parser.parse(medevac("equipment_none=\"true\""))
+        XCTAssertTrue(builder.build(none).contains("equipment_none=\"true\""))
+        XCTAssertEqual(casevac(try parser.parse(xml)), casevac(packet))
+    }
+
+    func testEmergencyAlertWithAColorStaysAnEmergency() throws {
+        let xml = "<event version=\"2.0\" uid=\"a-9-1-1\" type=\"b-a-o-tbl\" time=\"2026-03-15T20:00:00Z\" "
+            + "start=\"2026-03-15T20:00:00Z\" stale=\"2026-03-15T20:00:10Z\" how=\"m-g\">"
+            + "<point lat=\"38.8895\" lon=\"-77.0353\" hae=\"10\" ce=\"10\" le=\"10\"/>"
+            + "<detail><contact callsign=\"ALPHA-1-Alert\"/><color argb=\"-1\"/>"
+            + "<emergency type=\"911 Alert\">ALPHA-1</emergency></detail></event>"
+        let packet = try parser.parse(xml)
+        guard case .emergency(let e) = packet.payloadVariant else {
+            XCTFail("Expected emergency payload"); return
+        }
+        XCTAssertEqual(e.type, .alert911)
+    }
+
     func testAlertTicParsesCorrectly() throws {
         let xml = try loadFixture("alert_tic")
         let packet = try parser.parse(xml)

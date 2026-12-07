@@ -628,18 +628,10 @@ public class CotXmlParser: NSObject, XMLParserDelegate {
             shape.bullseyeFlags = bullseyeFlags
             shape.bullseyeUidRef = bullseyeUidRef
             packet.shape = shape
-        } else if hasMarkerData {
-            var marker = Marker()
-            marker.kind = markerKindFromCotType(cotTypeStr, iconset: markerIconset)
-            marker.color = AtakPalette.argbToTeam(markerColorArgb)
-            marker.colorArgb = markerColorArgb
-            marker.readiness = markerReadiness
-            marker.parentUid = markerParentUid
-            marker.parentType = markerParentType
-            marker.parentCallsign = markerParentCallsign
-            marker.iconset = markerIconset
-            packet.marker = marker
         } else if hasCasevacData {
+            // CASEVAC and emergency events are classified by their CoT type and must win over the
+            // generic marker test: ATAK puts a <color> (and a parent <link>) on every CASEVAC, which
+            // would otherwise send it as a plain Marker and drop the whole 9-line.
             var c = CasevacReport()
             c.precedence = casevacPrecedence
             c.equipmentFlags = casevacEquipmentFlags
@@ -684,6 +676,17 @@ public class CotXmlParser: NSObject, XMLParserDelegate {
             e.authoringUid = emergencyAuthoringUid
             e.cancelReferenceUid = emergencyCancelReferenceUid
             packet.emergency = e
+        } else if hasMarkerData {
+            var marker = Marker()
+            marker.kind = markerKindFromCotType(cotTypeStr, iconset: markerIconset)
+            marker.color = AtakPalette.argbToTeam(markerColorArgb)
+            marker.colorArgb = markerColorArgb
+            marker.readiness = markerReadiness
+            marker.parentUid = markerParentUid
+            marker.parentType = markerParentType
+            marker.parentCallsign = markerParentCallsign
+            marker.iconset = markerIconset
+            packet.marker = marker
         } else if hasTaskData {
             var t = TaskRequest()
             t.taskType = taskTypeTag
@@ -788,17 +791,24 @@ public class CotXmlParser: NSObject, XMLParserDelegate {
         return .unspecified
     }
 
+    /// Lines 6 (security) and 7 (HLZ marking) of a 9-line. ATAK's MedLine stores the selected
+    /// list position, 0-based (`"" + getSelectedItemPosition()`), so `security="1"` is
+    /// "P - Possible enemy" and `hlz_marking="2"` is "C - Smoke" (ATAK-CIV 5.5.1.8 output).
+    /// The proto enums are 1-based with 0 = unspecified, so a number maps to position + 1.
+    /// Letters and names ("P", "Smoke") are read through the name maps.
     private static func parseSecurity(_ raw: String?) -> CasevacReport.Security {
         guard let raw = raw, !raw.isEmpty else { return .unspecified }
         if let mapped = securityMap[raw] { return mapped }
-        if let asInt = Int(raw), let fromRaw = CasevacReport.Security(rawValue: asInt) { return fromRaw }
+        if let position = Int(raw), (0..<4).contains(position),
+           let fromPosition = CasevacReport.Security(rawValue: position + 1) { return fromPosition }
         return .unspecified
     }
 
     private static func parseHlzMarking(_ raw: String?) -> CasevacReport.HlzMarking {
         guard let raw = raw, !raw.isEmpty else { return .unspecified }
         if let mapped = hlzMarkingMap[raw] { return mapped }
-        if let asInt = Int(raw), let fromRaw = CasevacReport.HlzMarking(rawValue: asInt) { return fromRaw }
+        if let position = Int(raw), (0..<5).contains(position),
+           let fromPosition = CasevacReport.HlzMarking(rawValue: position + 1) { return fromPosition }
         return .unspecified
     }
 
@@ -1120,7 +1130,8 @@ public class CotXmlParser: NSObject, XMLParserDelegate {
             hasCasevacData = true
             casevacPrecedence = Self.parsePrecedence(attributes["precedence"])
             var eq: UInt32 = 0
-            if attributes["none"] == "true" { eq |= 0x01 }
+            // ATAK's MedLine writes "equipment_none"; "none" is still read.
+            if attributes["none"] == "true" || attributes["equipment_none"] == "true" { eq |= 0x01 }
             if attributes["hoist"] == "true" { eq |= 0x02 }
             if attributes["extraction_equipment"] == "true" { eq |= 0x04 }
             if attributes["ventilator"] == "true" { eq |= 0x08 }

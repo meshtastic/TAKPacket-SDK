@@ -43,12 +43,10 @@ const PRECEDENCE_INT_TO_NAME: Record<number, string> = {
   1: "Urgent", 2: "Urgent Surgical", 3: "Priority",
   4: "Routine", 5: "Convenience",
 };
-const HLZ_MARKING_INT_TO_NAME: Record<number, string> = {
-  1: "Panels", 2: "Pyro", 3: "Smoke", 4: "None", 5: "Other",
-};
-const SECURITY_INT_TO_NAME: Record<number, string> = {
-  1: "N", 2: "P", 3: "E", 4: "X",
-};
+// Lines 6 and 7 go out as ATAK's 0-based list position (enum value - 1), the
+// form ATAK's MedLine reads; see the casevac builder below.
+const SECURITY_CHOICES = 4;
+const HLZ_MARKING_CHOICES = 5;
 
 // --- EmergencyAlert reverse lookups ------------------------------------
 const EMERGENCY_TYPE_INT_TO_NAME: Record<number, string> = {
@@ -687,7 +685,7 @@ function emitCasevac(lines: string[], casevac: CasevacReport): void {
 
   // Equipment bitfield flags
   const eq = casevac.equipmentFlags ?? 0;
-  if (eq & 0x01) parts.push(`none="true"`);
+  if (eq & 0x01) parts.push(`equipment_none="true"`);
   if (eq & 0x02) parts.push(`hoist="true"`);
   if (eq & 0x04) parts.push(`extraction_equipment="true"`);
   if (eq & 0x08) parts.push(`ventilator="true"`);
@@ -701,22 +699,23 @@ function emitCasevac(lines: string[], casevac: CasevacReport): void {
   const ambulatory = casevac.ambulatoryPatients ?? 0;
   if (ambulatory > 0) parts.push(`ambulatory="${ambulatory}"`);
 
+  // Lines 6 and 7 as ATAK writes and reads them: the 0-based list position.
+  // ATAK's MedLine parses these with Integer.parseInt, so a letter ("P") or a
+  // name ("Smoke") makes it show its default, "N - No enemy troops in area".
   const security = casevac.security ?? 0;
-  const securityName = SECURITY_INT_TO_NAME[security];
-  if (securityName) parts.push(`security="${securityName}"`);
+  if (security >= 1 && security <= SECURITY_CHOICES) parts.push(`security="${security - 1}"`);
 
   const hlz = casevac.hlzMarking ?? 0;
-  const hlzName = HLZ_MARKING_INT_TO_NAME[hlz];
-  if (hlzName) parts.push(`hlz_marking="${hlzName}"`);
+  if (hlz >= 1 && hlz <= HLZ_MARKING_CHOICES) parts.push(`hlz_marking="${hlz - 1}"`);
 
   const usMil = casevac.usMilitary ?? 0;
   if (usMil > 0) parts.push(`us_military="${usMil}"`);
   const usCiv = casevac.usCivilian ?? 0;
   if (usCiv > 0) parts.push(`us_civilian="${usCiv}"`);
   const nonUsMil = casevac.nonUsMilitary ?? 0;
-  if (nonUsMil > 0) parts.push(`non_us_military="${nonUsMil}"`);
+  if (nonUsMil > 0) parts.push(`nonus_military="${nonUsMil}"`);
   const nonUsCiv = casevac.nonUsCivilian ?? 0;
-  if (nonUsCiv > 0) parts.push(`non_us_civilian="${nonUsCiv}"`);
+  if (nonUsCiv > 0) parts.push(`nonus_civilian="${nonUsCiv}"`);
   const epw = casevac.epw ?? 0;
   if (epw > 0) parts.push(`epw="${epw}"`);
   const child = casevac.child ?? 0;

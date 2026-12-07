@@ -190,6 +190,26 @@ public class CotXmlParser
         return default;
     }
 
+    /// <summary>
+    /// Lines 6 (security) and 7 (HLZ marking) of a 9-line. ATAK's MedLine stores the
+    /// selected list position, 0-based (<c>"" + getSelectedItemPosition()</c>), so
+    /// <c>security="1"</c> is "P - Possible enemy" and <c>hlz_marking="2"</c> is "C - Smoke"
+    /// (ATAK-CIV 5.5.1.8 output). The proto enums are 1-based with 0 = unspecified, so a
+    /// number maps to position + 1. Letters and names ("P", "Smoke") are read through
+    /// <paramref name="nameMap"/>.
+    /// </summary>
+    private static TEnum ParseMedlineChoice<TEnum>(
+        string? raw,
+        Dictionary<string, TEnum> nameMap,
+        int choices) where TEnum : struct, Enum
+    {
+        if (string.IsNullOrEmpty(raw)) return default;
+        if (nameMap.TryGetValue(raw, out var mapped)) return mapped;
+        if (int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var position) && position < choices)
+            return (TEnum)Enum.ToObject(typeof(TEnum), position + 1);
+        return default;
+    }
+
     private static readonly Dictionary<string, EmergencyAlert.Types.Type> EmergencyTypeMap = new()
     {
         ["911 Alert"] = EmergencyAlert.Types.Type.Alert911,
@@ -850,7 +870,8 @@ public class CotXmlParser
                     casevacPrecedence = ParseCasevacEnum(el.Attribute("precedence")?.Value, PrecedenceMap);
                     // Equipment bitfield flags
                     uint eqFlags = 0;
-                    if (el.Attribute("none")?.Value == "true") eqFlags |= 0x01;
+                    // ATAK's MedLine writes "equipment_none"; "none" is still read.
+                    if (el.Attribute("none")?.Value == "true" || el.Attribute("equipment_none")?.Value == "true") eqFlags |= 0x01;
                     if (el.Attribute("hoist")?.Value == "true") eqFlags |= 0x02;
                     if (el.Attribute("extraction_equipment")?.Value == "true") eqFlags |= 0x04;
                     if (el.Attribute("ventilator")?.Value == "true") eqFlags |= 0x08;
@@ -861,8 +882,8 @@ public class CotXmlParser
                         casevacLitterPatients = lit;
                     if (uint.TryParse(el.Attribute("ambulatory")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var amb))
                         casevacAmbulatoryPatients = amb;
-                    casevacSecurity = ParseCasevacEnum(el.Attribute("security")?.Value, SecurityMap);
-                    casevacHlzMarking = ParseCasevacEnum(el.Attribute("hlz_marking")?.Value, HlzMarkingMap);
+                    casevacSecurity = ParseMedlineChoice(el.Attribute("security")?.Value, SecurityMap, 4);
+                    casevacHlzMarking = ParseMedlineChoice(el.Attribute("hlz_marking")?.Value, HlzMarkingMap, 5);
                     casevacZoneMarker = el.Attribute("zone_prot_marker")?.Value ?? "";
                     if (uint.TryParse(el.Attribute("us_military")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var usMil))
                         casevacUsMilitary = usMil;
@@ -1141,20 +1162,9 @@ public class CotXmlParser
             }
             pkt.Shape = shape;
         }
-        else if (hasMarkerData)
-        {
-            pkt.Marker = new Marker
-            {
-                Kind = MarkerKindFromCotType(typeStr, markerIconset),
-                Color = AtakPalette.ArgbToTeam(markerColorArgb),
-                ColorArgb = markerColorArgb,
-                Readiness = markerReadiness,
-                ParentUid = markerParentUid,
-                ParentType = markerParentType,
-                ParentCallsign = markerParentCallsign,
-                Iconset = markerIconset,
-            };
-        }
+        // CASEVAC and emergency events are classified by their CoT type and must win over the
+        // generic marker test: ATAK puts a <color> (and a parent <link>) on every CASEVAC, which
+        // would otherwise send it as a plain Marker and drop the whole 9-line.
         else if (hasCasevacData)
         {
             var casevac = new CasevacReport
@@ -1205,6 +1215,20 @@ public class CotXmlParser
                     : EmergencyTypeFromCotType(typeStr),
                 AuthoringUid = emergencyAuthoringUid,
                 CancelReferenceUid = emergencyCancelReferenceUid,
+            };
+        }
+        else if (hasMarkerData)
+        {
+            pkt.Marker = new Marker
+            {
+                Kind = MarkerKindFromCotType(typeStr, markerIconset),
+                Color = AtakPalette.ArgbToTeam(markerColorArgb),
+                ColorArgb = markerColorArgb,
+                Readiness = markerReadiness,
+                ParentUid = markerParentUid,
+                ParentType = markerParentType,
+                ParentCallsign = markerParentCallsign,
+                Iconset = markerIconset,
             };
         }
         else if (hasTaskData)
