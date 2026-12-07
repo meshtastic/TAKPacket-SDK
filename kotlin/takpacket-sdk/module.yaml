@@ -12,7 +12,7 @@ dependencies:
   - $libs.xmlutil.core
   - $libs.kzstd
 
-# JUnit itself comes from `settings.junit`; the parameterized-test artifact is not part of it.
+# JUnit 5 is the Toolchain's default test framework; the parameterized-test artifact is not part of it.
 test-dependencies@jvm:
   - $libs.junit.jupiter.params
 
@@ -25,7 +25,6 @@ plugins:
     additionalSources: [./test, ./test@jvm, ./test@wasmWasi]
 
 settings:
-  junit: junit-5
   kotlin:
     version: 2.5.0
     explicitApi: strict

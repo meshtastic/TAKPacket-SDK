@@ -24,7 +24,7 @@ your target (Android and JVM get `jvm()`):
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("org.meshtastic:takpacket-sdk:0.9.3")
+    implementation("org.meshtastic:takpacket-sdk:<version>") // the latest is on the Maven Central badge above
 }
 ```
 

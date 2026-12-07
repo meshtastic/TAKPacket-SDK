@@ -6,6 +6,7 @@ import org.jetbrains.amper.plugins.TaskAction
 import java.nio.file.Path
 import java.util.Base64
 import kotlin.io.path.createDirectories
+import kotlin.io.path.div
 import kotlin.io.path.extension
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
@@ -48,8 +49,6 @@ fun generateInlinedFixtures(
     val pkgDir = (outputDir / "org/meshtastic/tak").also { it.createDirectories() }
     (pkgDir / "InlinedFixtures.kt").writeText(renderInlinedFixtures(xml, frames, pb))
 }
-
-private operator fun Path.div(child: String): Path = resolve(child)
 
 private fun filesWith(
     dir: Path,
