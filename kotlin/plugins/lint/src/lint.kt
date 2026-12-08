@@ -129,7 +129,7 @@ private fun checkTestNames(files: List<Path>, moduleDir: Path): List<String> = f
     }
     .flatMap { file ->
         file.readText().lineSequence().withIndex().mapNotNull { (index, line) ->
-            nativeUnsafeTestName.find(line)?.let {
+            nativeUnsafeTestName.find(line)?.takeUnless { line.trimStart().startsWith("//") || line.trimStart().startsWith("*") }?.let {
                 "${file.relativeTo(moduleDir)}:${index + 1}: test name `${it.groupValues[1]}` has a comma or parenthesis, " +
                     "which Kotlin/Native rejects"
             }

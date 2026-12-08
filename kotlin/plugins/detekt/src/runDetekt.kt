@@ -81,6 +81,8 @@ private fun runDetekt(
         // detekt reads several configs with the last one winning, so the user's config layers on the defaults.
         val configs = listOfNotNull(defaults?.pathString, settings.configFile?.pathString)
         if (configs.isNotEmpty()) { add("--config"); add(configs.joinToString(",")) }
+        // The patched copy holds only the core defaults; the formatting rule set's defaults still come from detekt.
+        if (defaults != null) add("--build-upon-default-config")
         if (mode == Mode.Baseline) {
             baselineFile.createParentDirectories()
             add("--create-baseline"); add("--baseline"); add(baselineFile.pathString)
@@ -100,21 +102,24 @@ private fun runDetekt(
         add(classpath.joinToString(File.pathSeparator))
         addAll(args)
     }
+    // Baseline mode keeps detekt's output, which names a bad config, for when it fails.
     val quiet = mode == Mode.Baseline
-    val process = ProcessBuilder(commandLine)
-        // detekt prints deprecated-JVM-feature warnings on this JRE, so stderr is shown only when detekt itself fails.
-        .redirectOutput(if (quiet) ProcessBuilder.Redirect.DISCARD else ProcessBuilder.Redirect.PIPE)
-        .start()
+    val process = ProcessBuilder(commandLine).start()
+    val stdout = ByteArrayOutputStream()
+    // detekt prints deprecated-JVM-feature warnings on this JRE, so stderr is shown only when detekt itself fails.
     val stderr = ByteArrayOutputStream()
     val errCapture = thread { process.errorStream.copyTo(stderr) }
-    val capture = if (!quiet) thread { process.inputStream.copyTo(System.out) } else null
+    val capture = thread { process.inputStream.copyTo(if (quiet) stdout else System.out) }
     val exitCode = process.waitFor()
-    capture?.join()
+    capture.join()
     errCapture.join()
     defaults?.deleteIfExists()
 
     // Exit code 2 means findings, already printed; anything else nonzero is detekt failing to run.
-    if (exitCode != 0 && exitCode != 2) System.err.write(stderr.toByteArray())
+    if (exitCode != 0 && exitCode != 2) {
+        System.out.write(stdout.toByteArray())
+        System.err.write(stderr.toByteArray())
+    }
     if (mode == Mode.Check) {
         check(exitCode == 0) { "Detekt terminated with code = $exitCode. See the log above for details." }
     } else {
