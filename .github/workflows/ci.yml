@@ -29,18 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Point the toolchain caches at one directory
-        run: |
-          echo "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=$HOME/kotlin-cache/cli" >> "$GITHUB_ENV"
-          echo "KOTLIN_SHARED_CACHE_DIR=$HOME/kotlin-cache/shared" >> "$GITHUB_ENV"
-
-      - name: Cache the Kotlin Toolchain and dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          path: ~/kotlin-cache
-          key: kotlin-${{ runner.os }}-${{ hashFiles('kotlin/kotlin', 'kotlin/gradle/libs.versions.toml', 'kotlin/project.yaml', 'kotlin/*/module.yaml', 'kotlin/plugins/*/module.yaml') }}
-          restore-keys: |
-            kotlin-${{ runner.os }}-
+          working-directory: kotlin
 
       - name: Build every module
         working-directory: kotlin
@@ -58,12 +50,15 @@ jobs:
 
       # No js or wasmWasi test task exists in the Toolchain, so those two targets are compiled but not run.
       - name: Tests (JVM, Wasm, linuxX64)
-        working-directory: kotlin
-        run: ./kotlin test -m takpacket-sdk -p jvm -p wasmJs -p linuxX64
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          working-directory: kotlin
+          title: "Linux: JVM, Wasm, linuxX64"
+          args: -m takpacket-sdk -p jvm -p wasmJs -p linuxX64
 
       # The agent is enabled only for this step, through yq on a copy in the runner's checkout; the committed
       # module.yaml carries no Kover line, so a local `./kotlin test` runs without it.
-      - name: Coverage report (Kover XML)
+      - name: Kover agent
         working-directory: kotlin
         env:
           KOVER_DIR: ${{ runner.temp }}/kover
@@ -77,7 +72,19 @@ jobs:
           echo "6889035c98fd91484f0d37e799d73a58322a64bdcba446a2cc3a6cdaf7ff6d56  $KOVER_DIR/kover-cli-0.9.11.jar" | sha256sum -c -
           printf 'report.file=%s/takpacket-sdk.ic\n' "$KOVER_DIR" > "$KOVER_DIR/agent.args"
           KOVER_DIR="$KOVER_DIR" yq -i '.settings.jvm.test.freeJvmArgs = ["-javaagent:" + strenv(KOVER_DIR) + "/kover-jvm-agent-0.9.11.jar=file:" + strenv(KOVER_DIR) + "/agent.args"]' takpacket-sdk/module.yaml
-          ./kotlin test -m takpacket-sdk -p jvm
+
+      - name: Tests (JVM with Kover)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          working-directory: kotlin
+          title: "Linux: JVM with Kover"
+          args: -m takpacket-sdk -p jvm
+
+      - name: Coverage report (Kover XML)
+        working-directory: kotlin
+        env:
+          KOVER_DIR: ${{ runner.temp }}/kover
+        run: |
           java -jar "$KOVER_DIR/kover-cli-0.9.11.jar" report "$KOVER_DIR/takpacket-sdk.ic" \
             --classfiles build/artifacts/CompiledJvmArtifact/takpacket-sdkjvm/kotlin-output --src takpacket-sdk/src \
             --xml "$KOVER_DIR/report.xml"
@@ -98,26 +105,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Point the toolchain caches at one directory
-        run: |
-          echo "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=$HOME/kotlin-cache/cli" >> "$GITHUB_ENV"
-          echo "KOTLIN_SHARED_CACHE_DIR=$HOME/kotlin-cache/shared" >> "$GITHUB_ENV"
-
-      - name: Cache the Kotlin Toolchain and dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          path: ~/kotlin-cache
-          key: kotlin-${{ runner.os }}-${{ hashFiles('kotlin/kotlin', 'kotlin/gradle/libs.versions.toml', 'kotlin/project.yaml', 'kotlin/*/module.yaml', 'kotlin/plugins/*/module.yaml') }}
-          restore-keys: |
-            kotlin-${{ runner.os }}-
+          working-directory: kotlin
 
       - name: Build every module
         working-directory: kotlin
         run: ./kotlin build
 
       - name: Tests (macOS, iOS simulator)
-        working-directory: kotlin
-        run: ./kotlin test -m takpacket-sdk -p macosArm64 -p iosSimulatorArm64
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          working-directory: kotlin
+          title: "macOS: macosArm64, iosSimulatorArm64"
+          args: -m takpacket-sdk -p macosArm64 -p iosSimulatorArm64
 
       - name: API check
         working-directory: kotlin

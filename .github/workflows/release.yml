@@ -158,21 +158,14 @@ jobs:
       # ── Set up every runtime ────────────────────────────────────────────
 
       # The ./kotlin wrapper provisions the Toolchain and its own JDK, so there is no setup-java step.
-      - name: Point the toolchain caches at one directory
-        run: |
-          {
-            echo "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=$HOME/kotlin-cache/cli"
-            echo "KOTLIN_SHARED_CACHE_DIR=$HOME/kotlin-cache/shared"
-            echo "MAVEN_LOCAL=$RUNNER_TEMP/m2"
-          } >> "$GITHUB_ENV"
+      - name: Stage the Maven Local directory
+        run: echo "MAVEN_LOCAL=$RUNNER_TEMP/m2" >> "$GITHUB_ENV"
 
-      - name: Cache the Kotlin Toolchain and dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          path: ~/kotlin-cache
-          key: kotlin-${{ runner.os }}-${{ hashFiles('kotlin/kotlin', 'kotlin/gradle/libs.versions.toml', 'kotlin/project.yaml', 'kotlin/*/module.yaml', 'kotlin/plugins/*/module.yaml') }}
-          restore-keys: |
-            kotlin-${{ runner.os }}-
+          working-directory: kotlin
+          cache: false
 
       - name: Setup Python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -202,8 +195,11 @@ jobs:
         run: ./kotlin build
 
       - name: Test Kotlin (JVM, Wasm, macOS)
-        working-directory: kotlin
-        run: ./kotlin test -m takpacket-sdk -p jvm -p wasmJs -p macosArm64
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          working-directory: kotlin
+          title: "Release gate: JVM, Wasm, macosArm64"
+          args: -m takpacket-sdk -p jvm -p wasmJs -p macosArm64
 
       - name: Test Swift
         working-directory: swift
