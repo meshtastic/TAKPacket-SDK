@@ -1,5 +1,6 @@
 [versions]
 kotlin = "2.5.0"
+abi-tools = "2.5.0"
 protobufs = "2.8.3"
 xmlutil = "1.0.2.1"
 kzstd = "0.2.2"
@@ -10,4 +11,6 @@ kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "
 protobufs = { module = "org.meshtastic:protobufs", version.ref = "protobufs" }
 xmlutil-core = { module = "io.github.pdvrieze.xmlutil:core", version.ref = "xmlutil" }
 kzstd = { module = "org.meshtastic:kzstd", version.ref = "kzstd" }
+abi-tools = { module = "org.jetbrains.kotlin:abi-tools", version.ref = "abi-tools" }
+abi-tools-api = { module = "org.jetbrains.kotlin:abi-tools-api", version.ref = "abi-tools" }
 junit-jupiter-params = { module = "org.junit.jupiter:junit-jupiter-params", version.ref = "junit-jupiter" }

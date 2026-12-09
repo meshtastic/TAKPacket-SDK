@@ -21,8 +21,6 @@ env:
 jobs:
   # Lint, the JVM/Wasm/linuxX64 tests that execute on Linux, and Kover. The Linux build
   # skips every Apple target, so the full build and the API check run on macOS below.
-  # This job is not a required check yet; add `Kotlin (Linux - lint, JVM/Wasm/linuxX64 tests, coverage)`
-  # to the main ruleset so lint and the Linux tests gate merges and release.yml's green-CI gate.
   kotlin-linux:
     name: Kotlin (Linux - lint, JVM/Wasm/linuxX64 tests, coverage)
     runs-on: ubuntu-latest
@@ -93,6 +91,7 @@ jobs:
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: ${{ runner.temp }}/kover/report.xml
+          disable_search: true
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
 

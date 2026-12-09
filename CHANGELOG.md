@@ -14,7 +14,10 @@ One version covers all five bindings, so a release is a single tag and a single 
   unchanged, and the wasm artifacts keep the `-wasm-js` and `-wasm-wasi` ids
   (`scripts/release-checks.sh wasm-ids` enforces it). JitPack
   (`com.github.meshtastic.TAKPacket-SDK`) is retired: depend on `org.meshtastic:takpacket-sdk`
-  from Maven Central.
+  from Maven Central. The javadoc jar is a README placeholder (the API docs are the Dokka
+  site), the Apple targets publish no `*MetadataElements` variants, and no snapshots go to
+  Central. The js and wasmWasi tests compile but no longer run: the Toolchain has no test
+  runner for them.
 
 ### Fixed
 

@@ -147,13 +147,12 @@ jobs:
           cat release-notes.md
 
       # CI does not run on tags, so the suites are only guaranteed by their checks having passed on
-      # this exact commit: the ones the main ruleset requires, plus the Linux Kotlin job, which it does not.
+      # this exact commit: every check the main ruleset requires, the Linux Kotlin job among them.
       - name: Require green CI on the commit being released
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          scripts/release-checks.sh green-ci "$(git rev-parse HEAD)" \
-            "Kotlin (Linux - lint, JVM/Wasm/linuxX64 tests, coverage)"
+          scripts/release-checks.sh green-ci "$(git rev-parse HEAD)"
 
       # ── Set up every runtime ────────────────────────────────────────────
 

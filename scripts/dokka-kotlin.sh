@@ -34,6 +34,8 @@ plugins=(
   "$(fetch 04d65ec1bde6cea20e3495d5e78ef96ab774d9936434861d3254bd88e7e94f92 org/freemarker/freemarker/2.3.32/freemarker-2.3.32.jar)"
   "$(fetch 28df038cf2d4fdc337cbf44ff053041270ee5812b5605d9d1dfdb33ff7b8b664 com/github/curious-odd-man/rgxgen/2.0/rgxgen-2.0.jar)"
 )
+# The sources are analyzed as JVM against the stdlib jar: common analysis leaves kotlin.time.Instant unresolved.
+stdlib=$(fetch 6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7 org/jetbrains/kotlin/kotlin-stdlib/2.5.0/kotlin-stdlib-2.5.0.jar)
 
 # Public API only: the codec internals and the proto bridge are `internal`, and the Wire-generated
 # org.meshtastic.proto types are an implementation detail, so they stay out of the published docs.
@@ -47,7 +49,7 @@ config="$cache/dokka.json"
   done
   printf '],\n'
   printf '  "sourceSets": [\n    { "sourceSetID": {"scopeId": "takpacket-sdk", "sourceSetName": "common"},'
-  printf ' "displayName": "common", "analysisPlatform": "common", "sourceRoots": ["%s"],' "$root/kotlin/takpacket-sdk/src"
+  printf ' "displayName": "common", "analysisPlatform": "jvm", "sourceRoots": ["%s"], "classpath": ["%s"],' "$root/kotlin/takpacket-sdk/src" "$stdlib"
   printf ' "documentedVisibilities": ["PUBLIC"], "includes": ["%s"],' "$root/kotlin/module.md"
   printf ' "sourceLinks": [{"localDirectory": "%s", "remoteUrl": "https://github.com/meshtastic/TAKPacket-SDK/blob/main/kotlin/takpacket-sdk/src", "remoteLineSuffix": "#L"}],' "$root/kotlin/takpacket-sdk/src"
   printf ' "perPackageOptions": [{"matchingRegex": "org\\\\.meshtastic\\\\.proto.*", "suppress": true, "documentedVisibilities": ["PUBLIC"]}] }\n  ]\n}\n'
