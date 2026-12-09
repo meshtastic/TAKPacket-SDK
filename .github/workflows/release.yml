@@ -62,26 +62,52 @@ jobs:
         env:
           REQUESTED: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run || false }}
+          BEFORE: ${{ github.event.before }}
         run: |
           newest=$(awk '/^## \[/ && $0 !~ /^## \[Unreleased\]/ { v = substr($0, 5); sub(/\].*/, "", v); print v; exit }' CHANGELOG.md)
+          # The newest first-parent commit in a range whose own diff adds the "## [V]" heading.
+          cut_commit() {
+            local c
+            for c in $(git log --first-parent --format=%H "$2" -- CHANGELOG.md); do
+              if git diff "$c^1" "$c" -- CHANGELOG.md | awk -v h="+## [$1]" 'index($0, h) == 1 { f = 1 } END { exit !f }'; then
+                echo "$c"
+                return 0
+              fi
+            done
+            return 1
+          }
+          tagged() {
+            local rc=0
+            git ls-remote --exit-code --tags origin "refs/tags/v$1" >/dev/null || rc=$?
+            case "$rc" in
+              0) return 0 ;;
+              2) return 1 ;;
+              *) echo "::error::could not list the tags on origin"; exit 1 ;;
+            esac
+          }
           release=true
           sha=$(git rev-parse HEAD)
           case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE" in
             push:tag) V="${GITHUB_REF_NAME#v}" ;;
             push:branch)
-              V="$newest"
-              # The commit that cut V, not the head of a batch the merge queue pushed after it, nor a later
-              # CHANGELOG.md edit that merged before a retry.
-              sha=$(git log --format=%H -S"## [$V]" -- CHANGELOG.md | tail -1)
-              sha=${sha:-$(git rev-parse HEAD)}
-              # Any other CHANGELOG.md edit, or a revert, names a version that is already out.
-              rc=0
-              git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null || rc=$?
-              case "$rc" in
-                0) echo "::notice::v$V is already tagged; nothing to release"; release=false ;;
-                2) ;;
-                *) echo "::error::could not list the tags on origin"; exit 1 ;;
-              esac
+              # Only a push that itself adds an untagged version heading releases, so an unrelated
+              # CHANGELOG.md edit never re-releases a cut that failed earlier. A queue batch is one push.
+              case "$BEFORE" in "" | 0000000000000000000000000000000000000000) BEFORE=$(git rev-parse HEAD~1) ;; esac
+              V=$(git diff "$BEFORE" HEAD -- CHANGELOG.md | awk '/^\+## \[[0-9]/ { v = substr($0, 6); sub(/\].*/, "", v); print v; exit }')
+              if [ -z "$V" ]; then
+                V="$newest"
+                release=false
+                if tagged "$V"; then
+                  echo "::notice::this push adds no version to CHANGELOG.md; nothing to release"
+                else
+                  echo "::warning::$V is cut but not released; dispatch release.yml to retry it"
+                fi
+              elif tagged "$V"; then
+                echo "::notice::v$V is already tagged; nothing to release"
+                release=false
+              else
+                sha=$(cut_commit "$V" "$BEFORE..HEAD") || { echo "::error::no commit in this push adds ## [$V]"; exit 1; }
+              fi
               ;;
             *)
               # A dispatch takes the bare version so the release job's concurrency group is canonical.
@@ -96,8 +122,7 @@ jobs:
                 if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
                   sha=$(git rev-list -n 1 "v$V")
                 else
-                  sha=$(git log --format=%H -S"## [$V]" -- CHANGELOG.md | tail -1)
-                  [ -n "$sha" ] || { echo "::error::no commit adds ## [$V] to CHANGELOG.md"; exit 1; }
+                  sha=$(cut_commit "$V" HEAD) || { echo "::error::no commit adds ## [$V] to CHANGELOG.md"; exit 1; }
                 fi
               fi
               ;;
