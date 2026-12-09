@@ -162,10 +162,10 @@ to know is whether recompiling is enough.
 
 ## Releasing
 
-The [`bump-version.yml`](.github/workflows/bump-version.yml) workflow stamps the new version into
-all five coordinates, folds the fragments into `## [Unreleased]` and cuts it into a dated `## [x.y.z]` section, and opens a PR.
-Review the changelog diff in that PR: it is the GitHub Release body, verbatim. After it merges,
-dispatch [`release.yml`](.github/workflows/release.yml) with that version. It gates on `main`,
+The [`prepare-release.yml`](.github/workflows/prepare-release.yml) workflow picks the next version from
+the fragments and the API dumps, stamps it into all five coordinates, folds the fragments into a dated
+`## [x.y.z]` section, and opens a PR. Review the changelog diff in that PR: it is the GitHub Release body,
+verbatim. Merging it runs [`release.yml`](.github/workflows/release.yml). It gates on `main`,
 the version sources, the changelog section and green CI, publishes the Kotlin artifacts to
 **Maven Central**, pushes the tag, and attaches the Python wheel and sdist, npm tarball, NuGet
 package, Swift source zip and JVM jar to the GitHub Release. Nothing publishes to PyPI, npm or

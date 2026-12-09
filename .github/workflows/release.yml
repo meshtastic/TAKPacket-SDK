@@ -6,12 +6,15 @@ name: Release
 # release would stop at.
 on:
   push:
+    # A merged release pull request releases: CHANGELOG.md on main gains a version that has no tag yet.
+    branches: [main]
+    paths: [CHANGELOG.md]
     tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release, e.g. 0.9.3 (must match VERSION)'
-        required: true
+        description: 'Version to release, e.g. 0.3.0. Empty releases the newest version in CHANGELOG.md'
+        required: false
         type: string
       dry_run:
         description: 'Run every gate and build every artifact, but tag, publish and release nothing'
@@ -24,10 +27,6 @@ on:
         type: boolean
         default: false
 
-concurrency:
-  group: release-${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -35,8 +34,76 @@ env:
   KOTLIN_CLI_NO_WELCOME_BANNER: 1
 
 jobs:
+  # Works out the version and waits for green CI on a small runner, so the release job holds a Mac only for a
+  # version that is going out.
+  resolve:
+    name: Resolve the version and require green CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      checks: read
+      statuses: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve version
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          newest=$(awk '/^## \[/ && $0 !~ /^## \[Unreleased\]/ { v = substr($0, 5); sub(/\].*/, "", v); print v; exit }' CHANGELOG.md)
+          release=true
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE" in
+            push:tag) V="${GITHUB_REF_NAME#v}" ;;
+            push:branch)
+              V="$newest"
+              # Any other CHANGELOG.md edit, or a revert, names a version that is already out.
+              if [ -n "$(git ls-remote --tags origin "refs/tags/v$V")" ]; then
+                echo "::notice::v$V is already tagged; nothing to release"
+                release=false
+              fi
+              ;;
+            *)
+              # A dispatch takes the bare version so the release job's concurrency group is canonical.
+              if [ "${REQUESTED#v}" != "$REQUESTED" ]; then
+                echo "::error::pass the version without a leading v: ${REQUESTED#v}"
+                exit 1
+              fi
+              V="${REQUESTED:-$newest}"
+              ;;
+          esac
+          [ -n "$V" ] || { echo "::error::no version to release in CHANGELOG.md"; exit 1; }
+          { echo "version=$V"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
+
+      - name: Release gates
+        if: steps.version.outputs.release == 'true'
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-release
+
+      # CI does not run on tags, so the suites are only guaranteed by their checks having passed on
+      # this exact commit: every check the main ruleset requires, the Linux Kotlin job among them.
+      - name: Require green CI on the commit being released
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$RELEASE_CHECKS" green-ci "$(git rev-parse HEAD)"
+
   release:
     name: Gate, publish to Maven Central & release
+    needs: resolve
+    if: needs.resolve.outputs.release == 'true'
+    concurrency:
+      group: release-v${{ needs.resolve.outputs.version }}
+      cancel-in-progress: false
+    # Only main reaches the publishing secrets once they live in this environment; a dry run reads none.
+    environment: ${{ inputs.dry_run != true && 'maven-central' || '' }}
     # macOS because `swift test` needs it and the Toolchain builds Apple targets only on a Mac.
     # The green-CI gate can wait 45 minutes, on top of five test suites and an all-target publish.
     runs-on: macos-latest
@@ -45,8 +112,6 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-      checks: read
-      statuses: read
     env:
       DRY_RUN: ${{ inputs.dry_run || false }}
       FORCE_UPLOAD: ${{ inputs.force_upload || false }}
@@ -59,14 +124,8 @@ jobs:
       - name: Resolve version
         id: version
         env:
-          REQUESTED: ${{ inputs.version || github.ref_name }}
-        run: |
-          # A dispatch takes the bare version so the concurrency group above is canonical.
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "${REQUESTED#v}" != "$REQUESTED" ]; then
-            echo "::error::pass the version without a leading v: ${REQUESTED#v}"
-            exit 1
-          fi
-          echo "version=${REQUESTED#v}" >> "$GITHUB_OUTPUT"
+          V: ${{ needs.resolve.outputs.version }}
+        run: echo "version=$V" >> "$GITHUB_OUTPUT"
 
       - name: Release from main only
         if: env.DRY_RUN != 'true'
@@ -157,15 +216,7 @@ jobs:
           cat release-notes.md
 
       - name: Release gates
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@752d3c9309bef382a315a5d8b1782c8a211674a5 # kotlin-toolchain-release
-
-      # CI does not run on tags, so the suites are only guaranteed by their checks having passed on
-      # this exact commit: every check the main ruleset requires, the Linux Kotlin job among them.
-      - name: Require green CI on the commit being released
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          "$RELEASE_CHECKS" green-ci "$(git rev-parse HEAD)"
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-release
 
       # ── Set up every runtime ────────────────────────────────────────────
 
@@ -237,7 +288,7 @@ jobs:
       # Portal. A dry run signs with a throwaway key, so it reads no secrets.
       - name: Stage and check the Maven Central publication
         id: maven
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@752d3c9309bef382a315a5d8b1782c8a211674a5 # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_KEY || '' }}
         with:
@@ -294,7 +345,7 @@ jobs:
       # uploaded (its GitHub Release exists, or repo1 serves it) is skipped, so a re-run is safe.
       - name: Upload to Maven Central
         id: upload
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@752d3c9309bef382a315a5d8b1782c8a211674a5 # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
@@ -359,7 +410,7 @@ jobs:
 
       - name: Dry-run verdict
         if: env.DRY_RUN == 'true'
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@752d3c9309bef382a315a5d8b1782c8a211674a5 # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-publish
         with:
           phase: verdict
           version: ${{ steps.version.outputs.version }}
