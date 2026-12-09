@@ -22,7 +22,7 @@ on:
         type: boolean
         default: false
       force_upload:
-        description: 'Upload even though the GitHub Release exists (the deployment was dropped in the Portal)'
+        description: 'Upload even though the GitHub Release exists (the deployment failed or was dropped in the Portal)'
         required: false
         type: boolean
         default: false
@@ -93,7 +93,7 @@ jobs:
 
       - name: Release gates
         if: steps.version.outputs.release == 'true'
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-release
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-release
 
       # CI does not run on tags, so the suites are only guaranteed by their checks having passed on
       # this exact commit: every check the main ruleset requires, the Linux Kotlin job among them.
@@ -228,7 +228,7 @@ jobs:
           cat release-notes.md
 
       - name: Release gates
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-release
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-release
 
       # ── Set up every runtime ────────────────────────────────────────────
 
@@ -300,7 +300,7 @@ jobs:
       # Portal. A dry run signs with a throwaway key, so it reads no secrets.
       - name: Stage and check the Maven Central publication
         id: maven
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_KEY || '' }}
         with:
@@ -353,11 +353,11 @@ jobs:
             ${{ steps.maven.outputs.attestation }}/*
             release-artifacts/*
 
-      # publishingMode is manual: the upload waits in the Central Portal to be released by hand. A version already
-      # uploaded (its GitHub Release exists, or repo1 serves it) is skipped, so a re-run is safe.
+      # publishingMode is auto: the upload waits until Central has published it. A version already uploaded (its
+      # GitHub Release exists, or repo1 serves it) is skipped, so a re-run is safe.
       - name: Upload to Maven Central
         id: upload
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
@@ -371,8 +371,7 @@ jobs:
           working-directory: kotlin
 
       - name: Push the release tag
-        # After every gate and the upload, so a refused release leaves no tag. Release the deployment in the
-        # Portal only after this job is green, so SPM consumers resolve every version Central has.
+        # After every gate and the upload, so a refused release leaves no tag.
         if: env.DRY_RUN != 'true'
         env:
           V: ${{ steps.version.outputs.version }}
@@ -396,9 +395,8 @@ jobs:
           files: release-artifacts/*
 
       # Both halves must be present: the tag for SPM consumers, the POM for Gradle ones.
-      # A missing tag fails the job. The upload waits for a manual release in the Central
-      # Portal (publishingMode: manual), so a POM that has not appeared only warns, at once,
-      # rather than holding a macOS runner for the Portal click.
+      # A missing tag fails the job. repo1 lags Central's publish by 10 to 30 minutes, so a
+      # POM that has not appeared only warns, at once, rather than holding a macOS runner.
       - name: Verify release consistency
         if: env.DRY_RUN != 'true'
         env:
@@ -417,12 +415,12 @@ jobs:
           if [ "$HTTP" = 200 ]; then
             echo "ok   $POM"
           else
-            echo "::warning::$POM is not on Central yet (HTTP $HTTP). Release the deployment in the Central Portal, then confirm it resolves before downstream consumers bump."
+            echo "::warning::$POM is not on Central yet (HTTP $HTTP). repo1 lags Central by up to 30 minutes; the daily Maven Central probe fails if it never appears."
           fi
 
       - name: Dry-run verdict
         if: env.DRY_RUN == 'true'
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-publish
         with:
           phase: verdict
           version: ${{ steps.version.outputs.version }}
