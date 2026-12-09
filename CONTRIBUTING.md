@@ -133,20 +133,27 @@ the **PyPI** long description, and **DocC** Quick Help in Xcode.
 
 [`CHANGELOG.md`](CHANGELOG.md) lives at the repo root and covers **all five bindings**, because
 one `VERSION` produces one tag and one GitHub Release. It is hand-written in
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form, and nothing generates an entry
-from a commit. [`scripts/changelog.sh`](scripts/changelog.sh) cuts and reads sections without
-re-rendering the file, so prose under any heading survives a release.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form, and no entry is generated from a
+commit. A PR never edits it. The entry is a fragment file, `changelog.d/<name>.<section>.md`,
+where `<name>` is the PR number or a short slug and `<section>` is `breaking`, `added`,
+`changed`, `deprecated`, `removed`, `fixed` or `security`. The file holds the `- ` bullets
+exactly as they will read in the changelog; [`changelog.d/README.md`](changelog.d/README.md)
+has the format.
 
-Add an entry under `## [Unreleased]` for anything a consumer would notice — a new or changed
+`scripts/changelog.sh check` validates the fragments in CI, and `scripts/changelog.sh preview`
+shows what the next release folds in. [`scripts/changelog.sh`](scripts/changelog.sh) folds, cuts
+and reads sections without re-rendering the file, so prose under any heading survives a release.
+
+Add a fragment for anything a consumer would notice — a new or changed
 public API in any binding, a behaviour change, a fix to something they could have hit, a security
 property, a wire-format or dictionary change. Refactors, test-only changes and CI work need none.
 
 Two rules on top of that:
 
 - **A change that moves `kotlin/api/takpacket-sdk.api` or `kotlin/api/takpacket-sdk.klib.api`
-  always needs an entry**, and it goes under `### Breaking` if a consumer has to change code
+  always needs a fragment**, and it is `breaking` if a consumer has to change code
   rather than just recompile.
-- **A change that lands in more than one binding gets one entry**, naming the bindings. The
+- **A change that lands in more than one binding gets one fragment**, naming the bindings. The
   bindings ship together; describing the same change five times is how the descriptions diverge.
 
 Groups, in order: `Breaking`, `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`.
@@ -155,10 +162,10 @@ to know is whether recompiling is enough.
 
 ## Releasing
 
-The [`bump-version.yml`](.github/workflows/bump-version.yml) workflow stamps the new version into
-all five coordinates, cuts `## [Unreleased]` into a dated `## [x.y.z]` section, and opens a PR.
-Review the changelog diff in that PR: it is the GitHub Release body, verbatim. After it merges,
-dispatch [`release.yml`](.github/workflows/release.yml) with that version. It gates on `main`,
+The [`prepare-release.yml`](.github/workflows/prepare-release.yml) workflow picks the next version from
+the fragments and the API dumps, stamps it into all five coordinates, folds the fragments into a dated
+`## [x.y.z]` section, and opens a PR. Review the changelog diff in that PR: it is the GitHub Release body,
+verbatim. Merging it runs [`release.yml`](.github/workflows/release.yml). It gates on `main`,
 the version sources, the changelog section and green CI, publishes the Kotlin artifacts to
 **Maven Central**, pushes the tag, and attaches the Python wheel and sdist, npm tarball, NuGet
 package, Swift source zip and JVM jar to the GitHub Release. Nothing publishes to PyPI, npm or

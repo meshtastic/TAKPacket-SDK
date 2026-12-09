@@ -1,0 +1,33 @@
+name: Prepare release
+
+# Opens or updates the release pull request, for the version given or the next one the changelog fragments and
+# the API dumps call for. Merging it releases: release.yml runs on the CHANGELOG.md change.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 0.3.0. Empty infers it from changelog.d and the API dumps'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: meshtastic/.github/.github/workflows/prepare-release.yml@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # kotlin-toolchain-release
+    with:
+      version: ${{ inputs.version }}
+      set-version: scripts/bump-version.sh "$V"
+      signoff: false
+      title: 'Release {0}'
+      app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+    secrets:
+      APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
