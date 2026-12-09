@@ -20,7 +20,8 @@ on Linux the publication would lack them.
    Deprecated for a feature, anything else a patch, and before 1.0 a break bumps the minor. The API
    dumps changed since the last tag are a floor, so a removed declaration always bumps for a break.
    `-f version=X.Y.Z` overrides it. It runs `scripts/bump-version.sh` to stamp all five version sources, runs `scripts/changelog.sh cut X.Y.Z` and pushes
-   branch `release/next`. A dictionary retrain is always at least a minor: say so with an `added` or `breaking` fragment.
+   branch `release/next`. A dictionary retrain is always at least a minor: before 1.0 that takes a `breaking` fragment
+   or `-f version=X.Y.0`, since an `added` fragment bumps only the patch.
 2. Review the PR: its changelog section is the GitHub Release body, verbatim.
 3. Merge it. `release.yml` runs on the `CHANGELOG.md` change: it waits for green CI on the merge
    commit, runs every gate, uploads to Central, checks the upload is the checked bundle, publishes it, then
