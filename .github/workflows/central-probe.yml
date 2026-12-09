@@ -1,0 +1,17 @@
+name: Maven Central probe
+
+# Fails when a recent GitHub Release is still not on Maven Central: its deployment is waiting in the Central
+# Portal for someone to release it.
+on:
+  schedule:
+    - cron: '23 15 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    uses: jamesarich/meshtastic-dotgithub/.github/workflows/central-probe.yml@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-release
+    with:
+      jvm-artifact: takpacket-sdk-jvm

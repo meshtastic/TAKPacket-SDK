@@ -31,6 +31,10 @@ Dispatching `release.yml` retries a release (`version` defaults to the newest in
 `vX.Y.Z` tag on `main` runs the same workflow. A PR opened without the release GitHub App starts no
 checks: close and reopen it.
 
+The daily Maven Central probe (`central-probe.yml`) fails while a GitHub Release from the last two weeks
+is still not on repo1 six hours after it was made: release its deployment in the Portal, or dispatch
+`release.yml` with `force_upload=true` if it was dropped.
+
 ## What the workflow checks, in order
 
 Each gate is a command of `release-checks.sh` from the

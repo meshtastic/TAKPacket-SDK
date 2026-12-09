@@ -93,7 +93,7 @@ jobs:
 
       - name: Release gates
         if: steps.version.outputs.release == 'true'
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-release
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-release
 
       # CI does not run on tags, so the suites are only guaranteed by their checks having passed on
       # this exact commit: every check the main ruleset requires, the Linux Kotlin job among them.
@@ -228,7 +228,7 @@ jobs:
           cat release-notes.md
 
       - name: Release gates
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-release
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-release
 
       # ── Set up every runtime ────────────────────────────────────────────
 
@@ -300,7 +300,7 @@ jobs:
       # Portal. A dry run signs with a throwaway key, so it reads no secrets.
       - name: Stage and check the Maven Central publication
         id: maven
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_KEY || '' }}
         with:
@@ -357,7 +357,7 @@ jobs:
       # uploaded (its GitHub Release exists, or repo1 serves it) is skipped, so a re-run is safe.
       - name: Upload to Maven Central
         id: upload
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
@@ -422,7 +422,7 @@ jobs:
 
       - name: Dry-run verdict
         if: env.DRY_RUN == 'true'
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-publish
         with:
           phase: verdict
           version: ${{ steps.version.outputs.version }}

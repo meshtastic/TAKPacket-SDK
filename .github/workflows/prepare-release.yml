@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: jamesarich/meshtastic-dotgithub/.github/workflows/prepare-release.yml@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-release
+    uses: jamesarich/meshtastic-dotgithub/.github/workflows/prepare-release.yml@27d9831770f1127e078b8b3cf89efa2b083befd2 # kotlin-toolchain-release
     with:
       version: ${{ inputs.version }}
       set-version: scripts/bump-version.sh "$V"
