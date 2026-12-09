@@ -61,6 +61,7 @@ jobs:
         id: version
         env:
           REQUESTED: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
         run: |
           newest=$(awk '/^## \[/ && $0 !~ /^## \[Unreleased\]/ { v = substr($0, 5); sub(/\].*/, "", v); print v; exit }' CHANGELOG.md)
           release=true
@@ -87,6 +88,16 @@ jobs:
                 exit 1
               fi
               V="${REQUESTED:-$newest}"
+              # A real retry releases the commit that cut V (its tag, if a first run got that far), never the
+              # branch head; a dry run rehearses the head.
+              if [ "$DRY_RUN" != true ]; then
+                if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+                  sha=$(git rev-list -n 1 "v$V")
+                else
+                  sha=$(git log --format=%H -S"## [$V]" -- CHANGELOG.md | tail -1)
+                  [ -n "$sha" ] || { echo "::error::no commit adds ## [$V] to CHANGELOG.md"; exit 1; }
+                fi
+              fi
               ;;
           esac
           [ -n "$V" ] || { echo "::error::no version to release in CHANGELOG.md"; exit 1; }
@@ -362,9 +373,9 @@ jobs:
         id: upload
         uses: meshtastic/.github/actions/kotlin-toolchain-publish@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # kotlin-toolchain-publish
         env:
-          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}
+          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_KEY || '' }}
+          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ env.DRY_RUN != 'true' && secrets.OSSRH_USERNAME || '' }}
+          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD: ${{ env.DRY_RUN != 'true' && secrets.OSSRH_PASSWORD || '' }}
         with:
           phase: upload
           version: ${{ steps.version.outputs.version }}
