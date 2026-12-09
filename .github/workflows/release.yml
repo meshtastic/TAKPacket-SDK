@@ -70,8 +70,10 @@ jobs:
             push:tag) V="${GITHUB_REF_NAME#v}" ;;
             push:branch)
               V="$newest"
-              # The release commit, not the head of a batch the merge queue pushed after it.
-              sha=$(git log -1 --format=%H -- CHANGELOG.md)
+              # The commit that cut V, not the head of a batch the merge queue pushed after it, nor a later
+              # CHANGELOG.md edit that merged before a retry.
+              sha=$(git log --format=%H -S"## [$V]" -- CHANGELOG.md | tail -1)
+              sha=${sha:-$(git rev-parse HEAD)}
               # Any other CHANGELOG.md edit, or a revert, names a version that is already out.
               rc=0
               git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null || rc=$?
@@ -195,7 +197,7 @@ jobs:
             fi
           done
           if [ $FAIL -ne 0 ]; then
-            echo "::error::run scripts/bump-version.sh $V (or the Bump version workflow) and merge it first"
+            echo "::error::run scripts/bump-version.sh $V (prepare-release.yml does) and merge it first"
             exit 1
           fi
 
@@ -255,17 +257,17 @@ jobs:
           working-directory: kotlin
           cache: false
 
-      - name: Setup Python 3.14
+      - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
-      - name: Setup .NET 10
+      - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "11.0.x"
