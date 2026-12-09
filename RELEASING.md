@@ -20,7 +20,7 @@ on Linux the publication would lack them.
 2. `gh workflow run bump-version.yml --repo meshtastic/TAKPacket-SDK -f version=X.Y.Z`. It runs
    `scripts/bump-version.sh` to stamp `VERSION`, `kotlin/takpacket-sdk/module.yaml` (`settings.publishing.version`),
    `python/pyproject.toml`, `typescript/package.json` and the C# `.csproj`, then
-   `scripts/changelog.sh cut X.Y.Z`, which moves `## [Unreleased]` under a dated `## [X.Y.Z]`
+   `scripts/changelog.sh cut X.Y.Z`, which folds the `changelog.d/` fragments into `## [Unreleased]` and moves it under a dated `## [X.Y.Z]`
    heading and updates the compare links, touching nothing else. It refuses an empty
    Unreleased. Both scripts also run locally.
 3. Review and merge the `release: bump version to X.Y.Z` PR. The changelog section is the

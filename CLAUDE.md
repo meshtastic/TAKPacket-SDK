@@ -171,9 +171,9 @@ cd kotlin && KOTLIN_CLI_JAVA_OPTIONS=-Dmaven.repo.local=/tmp/tak-m2 ./kotlin pub
 
 ## Changelog
 
-- `CHANGELOG.md` is at the **repo root** and covers **all five bindings**: one `VERSION`, one tag, one Release, one entry. It is hand-written; `scripts/changelog.sh` cuts and reads it without re-rendering any other line
-- Add an entry under `## [Unreleased]` for anything a consumer would notice. **A change that moves `kotlin/api/*.api` always needs one**, under `### Breaking` if a consumer must change code rather than just recompile. A change landing in several bindings gets ONE entry naming them
-- `scripts/changelog.sh notes X.Y.Z` is what `release.yml` puts in the Release body, and GitHub's own `generate_release_notes` is off, so the release is described once. It fails on a missing or empty section, which stops the release before anything is tagged. `scripts/changelog.sh cut X.Y.Z` is what the Bump version workflow runs
+- `CHANGELOG.md` is at the **repo root** and covers **all five bindings**: one `VERSION`, one tag, one Release, one entry. It is hand-written; `scripts/changelog.sh` folds, cuts and reads it without re-rendering any other line
+- Record an entry as a `changelog.d/<name>.<section>.md` fragment (format in `changelog.d/README.md`) for anything a consumer would notice; never edit `CHANGELOG.md` in a PR. `scripts/changelog.sh check|preview|fold` validate, show and apply them. **A change that moves `kotlin/api/*.api` always needs one**, `breaking` if a consumer must change code rather than just recompile. A change landing in several bindings gets ONE fragment naming them
+- `scripts/changelog.sh notes X.Y.Z` is what `release.yml` puts in the Release body, and GitHub's own `generate_release_notes` is off, so the release is described once. It fails on a missing or empty section, which stops the release before anything is tagged. `scripts/changelog.sh cut X.Y.Z` folds the fragments first and is what the Bump version workflow runs
 - See CONTRIBUTING.md → Changelog for the full policy
 
 ## CI/CD
