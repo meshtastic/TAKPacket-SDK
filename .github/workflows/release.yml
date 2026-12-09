@@ -39,7 +39,8 @@ jobs:
   resolve:
     name: Resolve the version and require green CI
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Two hours for CI, which can queue behind the org's 20-job cap.
+    timeout-minutes: 130
     permissions:
       contents: read
       checks: read
@@ -93,7 +94,7 @@ jobs:
 
       - name: Release gates
         if: steps.version.outputs.release == 'true'
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-release
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@1b852a3d49a57015ba7171a011f6b61ec5958afa # kotlin-toolchain-release
 
       # CI does not run on tags, so the suites are only guaranteed by their checks having passed on
       # this exact commit: every check the main ruleset requires, the Linux Kotlin job among them.
@@ -101,6 +102,7 @@ jobs:
         if: steps.version.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          GREEN_CI_TIMEOUT: 7200
         run: |
           "$RELEASE_CHECKS" green-ci "${{ steps.version.outputs.sha }}"
 
@@ -228,7 +230,7 @@ jobs:
           cat release-notes.md
 
       - name: Release gates
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-release
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@1b852a3d49a57015ba7171a011f6b61ec5958afa # kotlin-toolchain-release
 
       # ── Set up every runtime ────────────────────────────────────────────
 
@@ -300,7 +302,7 @@ jobs:
       # Portal. A dry run signs with a throwaway key, so it reads no secrets.
       - name: Stage and check the Maven Central publication
         id: maven
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@1b852a3d49a57015ba7171a011f6b61ec5958afa # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_KEY || '' }}
         with:
@@ -353,11 +355,12 @@ jobs:
             ${{ steps.maven.outputs.attestation }}/*
             release-artifacts/*
 
-      # publishingMode is auto: the upload waits until Central has published it. A version already uploaded (its
-      # GitHub Release exists, or repo1 serves it) is skipped, so a re-run is safe.
+      # publishingMode stays manual, so the upload stops at VALIDATED; once it matches the checked bundle the action
+      # publishes it through the Portal API. A version already uploaded (its GitHub Release exists, or repo1 serves it)
+      # is skipped, so a re-run is safe.
       - name: Upload to Maven Central
         id: upload
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@1b852a3d49a57015ba7171a011f6b61ec5958afa # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
@@ -415,12 +418,12 @@ jobs:
           if [ "$HTTP" = 200 ]; then
             echo "ok   $POM"
           else
-            echo "::warning::$POM is not on Central yet (HTTP $HTTP). repo1 lags Central by up to 30 minutes; the daily Maven Central probe fails if it never appears."
+            echo "::warning::$POM is not on Central yet (HTTP $HTTP). repo1 lags Central by up to 30 minutes."
           fi
 
       - name: Dry-run verdict
         if: env.DRY_RUN == 'true'
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@842ac47e8dcc53e4dfb904a2f90aec53794c56d4 # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@1b852a3d49a57015ba7171a011f6b61ec5958afa # kotlin-toolchain-publish
         with:
           phase: verdict
           version: ${{ steps.version.outputs.version }}

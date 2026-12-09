@@ -45,7 +45,7 @@ settings:
     publishSources: true
     mavenCentral:
       enabled: true
-      publishingMode: auto
+      publishingMode: manual
     pom:
       name: TAKPacket-SDK
       description: Cross-platform CoT XML to TAKPacketV2 protobuf conversion with zstd dictionary compression for Meshtastic LoRa mesh transport.
