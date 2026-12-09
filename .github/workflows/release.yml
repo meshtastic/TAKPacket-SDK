@@ -229,7 +229,7 @@ jobs:
       - name: Refuse a -SNAPSHOT dependency
         run: scripts/release-checks.sh no-snapshots "${{ steps.version.outputs.version }}"
 
-      # Toolchain 0.14.1 publishes takpacket-sdk-wasmjs and takpacket-sdk-wasmwasi; a release under those ids strands consumers.
+      # Toolchains before 0.15.0 publish takpacket-sdk-wasmjs and takpacket-sdk-wasmwasi; a release under those ids strands consumers.
       - name: Refuse renamed wasm artifacts
         run: scripts/release-checks.sh wasm-ids "${{ steps.version.outputs.version }}"
 

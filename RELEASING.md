@@ -44,8 +44,8 @@ on Linux the publication would lack them.
 6. No staged POM or Gradle module depends on a `-SNAPSHOT`
    (`scripts/release-checks.sh no-snapshots`). Central rejects that only after upload.
 7. The staged wasm artifacts are `takpacket-sdk-wasm-js` and `takpacket-sdk-wasm-wasi`
-   (`scripts/release-checks.sh wasm-ids`). Toolchain 0.14.1 stages `-wasmjs` and `-wasmwasi`, so
-   the release is refused until the wrapper is on a Toolchain that restores the Gradle ids.
+   (`scripts/release-checks.sh wasm-ids`). Toolchains before 0.15.0 stage `-wasmjs` and `-wasmwasi`,
+   which the gate refuses.
 8. Every package for the Release builds.
 9. If `X.Y.Z` is already on `repo1.maven.org` the publish is skipped, so a re-run is safe.
 

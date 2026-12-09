@@ -9,7 +9,7 @@
 #       Maven Central rejects such a release only after the tag is already out.
 #   scripts/release-checks.sh wasm-ids <version>
 #       Fail unless $MAVEN_LOCAL stages takpacket-sdk-wasm-js and takpacket-sdk-wasm-wasi for <version>, the ids consumers resolve.
-#       Kotlin Toolchain 0.14.1 stages takpacket-sdk-wasmjs and takpacket-sdk-wasmwasi instead.
+#       Toolchains before 0.15.0 stage takpacket-sdk-wasmjs and takpacket-sdk-wasmwasi instead.
 set -euo pipefail
 
 die() {

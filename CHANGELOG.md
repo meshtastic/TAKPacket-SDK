@@ -11,9 +11,8 @@ One version covers all five bindings, so a release is a single tag and a single 
 ### Changed
 
 - Kotlin: the build moves from Gradle to the Kotlin Toolchain (`./kotlin`). The public API is
-  unchanged. The Toolchain 0.14.1 publishes the wasm artifacts as `takpacket-sdk-wasmjs` and
-  `takpacket-sdk-wasmwasi` instead of `-wasm-js` and `-wasm-wasi`, so the release waits for a
-  Toolchain that restores those ids (`scripts/release-checks.sh wasm-ids` enforces it). JitPack
+  unchanged, and the wasm artifacts keep the `-wasm-js` and `-wasm-wasi` ids
+  (`scripts/release-checks.sh wasm-ids` enforces it). JitPack
   (`com.github.meshtastic.TAKPacket-SDK`) is retired: depend on `org.meshtastic:takpacket-sdk`
   from Maven Central.
 
