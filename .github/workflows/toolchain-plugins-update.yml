@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: jamesarich/meshtastic-dotgithub/.github/workflows/toolchain-plugins-update.yml@18896cd49e5b8320440b6f4dc05b791d9c9f088c
+    uses: meshtastic/.github/.github/workflows/toolchain-plugins-update.yml@09a16d4a4a6d887ffd755201429bfb948ed3f6f5
     with:
       working-directory: kotlin
       add-paths: |
