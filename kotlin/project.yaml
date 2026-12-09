@@ -1,0 +1,11 @@
+modules:
+  - abitool
+  - plugins/codegen
+  - plugins/detekt
+  - plugins/lint
+  - takpacket-sdk
+
+plugins:
+  - ./plugins/codegen
+  - ./plugins/detekt
+  - ./plugins/lint

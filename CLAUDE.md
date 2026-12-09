@@ -21,7 +21,7 @@ testdata/
   fragment/          golden fragment sets: <case>.inner + <case>.frames + manifest.json (Kotlin-generated, FragmentGoldenTest; verified every run, regenerate with REGENERATE_FRAGMENT_GOLDENS=1)
   malformed/         malformed input test files
   compression-report.md   Auto-generated size report
-kotlin/              Canonical implementation (full KMP: jvm + js + wasmJs + wasmWasi + 9 native — consumes published org.meshtastic:protobufs)
+kotlin/              Canonical implementation (Kotlin Toolchain project; full KMP: jvm + js + wasmJs + wasmWasi + 9 native — consumes published org.meshtastic:protobufs)
 swift/               Swift Package (SwiftProtobuf + CZstd)
 python/              Python package (protobuf + zstandard)
 typescript/          npm package (protobufjs + zstd-napi)
@@ -43,23 +43,23 @@ Plus per-platform: `DictionaryProvider` (loads zstd dicts from resources) and `T
 
 ## Kotlin is canonical
 
-- **The zstd codec is the pure-Kotlin `org.meshtastic:kzstd` library on every target** (https://github.com/meshtastic/kzstd), so the codec lives and is tested in one place. The SDK consumes it as a `commonMain implementation` dependency (`libs.kzstd`, version in `kotlin/gradle/libs.versions.toml`); the thin `ZstdCodec` object wraps kzstd's one-shot `Zstd` API and its digested, immutable `ZstdDictionary`. One codec on jvm, all 9 native targets, js, wasmJs and wasmWasi: no `zstd-jni`, no native `libzstd` cinterop, no `@bokuweb/zstd-wasm`. It interoperates with libzstd in both directions: our decoder reads every golden, and the libzstd-based Swift/Python/TS/C# bindings plus kzstd's own libzstd interop suite read our frames. That interop gate lives in kzstd's test suite; the SDK keeps a golden-decode oracle (`GoldenDecodeCommonTest`) over its own dicts and wire frames. `kzstd` ships transitively in the published POM/metadata alongside `protobufs`.
+- **The zstd codec is the pure-Kotlin `org.meshtastic:kzstd` library on every target** (https://github.com/meshtastic/kzstd), so the codec lives and is tested in one place. The SDK consumes it as a plain dependency of `kotlin/takpacket-sdk` (`$libs.kzstd`, version in `kotlin/gradle/libs.versions.toml`); the thin `ZstdCodec` object wraps kzstd's one-shot `Zstd` API and its digested, immutable `ZstdDictionary`. One codec on jvm, all 9 native targets, js, wasmJs and wasmWasi: no `zstd-jni`, no native `libzstd` cinterop, no `@bokuweb/zstd-wasm`. It interoperates with libzstd in both directions: our decoder reads every golden, and the libzstd-based Swift/Python/TS/C# bindings plus kzstd's own libzstd interop suite read our frames. That interop gate lives in kzstd's test suite; the SDK keeps a golden-decode oracle (`GoldenDecodeCommonTest`) over its own dicts and wire frames. `kzstd` ships transitively in the published POM/metadata alongside `protobufs`.
 - Kotlin generates all golden `.pb` and `.bin` files via `CompressionTest.generate compression report`
 - Other platforms validate AGAINST those goldens; they don't generate them
-- When adding a new fixture: drop `.xml` in `testdata/cot_xml/`, run `./gradlew jvmTest` from `kotlin/` (auto-discovers via `TestFixtures.kt`), commit the generated goldens
-- Proto types come from the published `org.meshtastic:protobufs` KMP artifact (version in `kotlin/gradle/libs.versions.toml`, declared as a `commonMain implementation` dependency because Native/JS/Wasm cannot link a `compileOnly` one) — they are not generated in this repo. It ships transitively in the published POM/metadata; Android consumers bring the same artifact and own its version. That artifact is Wire-generated upstream with `boxOneOfsMinSize = 5000` (flattens oneofs to nullable fields), which is why the serializer sees nullable oneof arms.
+- When adding a new fixture: drop `.xml` in `testdata/cot_xml/`, run `./kotlin test -m takpacket-sdk -p jvm` from `kotlin/` (auto-discovers via `TestFixtures.kt`), commit the generated goldens
+- JVM tests run with the module directory (`kotlin/takpacket-sdk`) as their working directory, so the file-based tests read `../../testdata`; the generated goldens land in the real `testdata/`.
+- Proto types come from the published `org.meshtastic:protobufs` KMP artifact (version in `kotlin/gradle/libs.versions.toml`, a plain dependency, because Native/JS/Wasm cannot link a `compileOnly` one) — they are not generated in this repo. It ships transitively in the published POM/metadata; Android consumers bring the same artifact and own its version. That artifact is Wire-generated upstream with `boxOneOfsMinSize = 5000` (flattens oneofs to nullable fields), which is why the serializer sees nullable oneof arms.
 - **Except `TAKPacketV2.detection` (tag 47):** no published `org.meshtastic:protobufs` has `TAKDetection` yet, so `DetectionWire` writes it as a Wire unknown field and reads it back from the packet's bytes. It doesn't read `unknownFields`, so it still works when a consumer's protobufs knows the field. Unknown fields go out last, which is where tag order puts 47, so the four `detection_*` `.pb` goldens match the protoc bindings byte for byte, and those bindings compare them as bytes. Once a release with the type is the floor, the serializer can use the generated type and drop `DetectionWire`. But the generated type writes 47 in declaration order, ahead of `marti` and the payload oneof, and those byte comparisons would then fail.
-- Published to **Maven Central** (primary) via the vanniktech maven-publish plugin: `org.meshtastic:takpacket-sdk:<version>`, which Gradle resolves to the matching target variant. **JitPack** remains a fallback: `com.github.meshtastic.TAKPacket-SDK:takpacket-sdk-jvm:<tag>`.
+- Published to **Maven Central** by the Kotlin Toolchain (`./kotlin publish mavenCentral`): `org.meshtastic:takpacket-sdk:<version>`, which Gradle resolves to the matching target variant. JitPack is retired; its consumers use Central.
 
 **Environment prerequisites (these cost real time when missed):**
-- **Kotlin/Gradle needs JDK 21.** Export before any Gradle call, and use `./gradlew` (not a system `gradle`):
-  `export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`
+- **The Kotlin build is the Kotlin Toolchain**: run `./kotlin` from `kotlin/` (it provisions its own JDK; there is no Gradle in this repo). Apple targets build only on macOS: on Linux `./kotlin build` exits 0 and skips them, so the API check (`abitool`) and the release run on macOS.
 - **Python uses a venv that has `protobuf` + `zstandard`:** `python/.venv/bin/python`. Run tests as `python/.venv/bin/python -m pytest -q`.
 - **Swift tests can't run in a CLI-only macOS env** (they use the Xcode `Testing` module). `swift build` / `swift build --build-tests` still validate compilation; the resilience test deliberately uses XCTest so it compiles everywhere.
 
 ```bash
 # Individual platforms
-cd kotlin && ./gradlew jvmTest --quiet            # needs JAVA_HOME=JDK21
+cd kotlin && ./kotlin test -m takpacket-sdk -p jvm
 cd swift && swift test                            # needs Xcode Testing module
 cd python && .venv/bin/python -m pytest -q
 cd typescript && npm run build && npm test
@@ -69,13 +69,13 @@ cd csharp && dotnet test
 ./build.sh test
 
 # Regenerate golden files + compression report (Kotlin is canonical for these)
-cd kotlin && ./gradlew jvmTest --tests "*CompressionTest*generate compression report*"
+cd kotlin && ./kotlin test -m takpacket-sdk -p jvm --include-classes org.meshtastic.tak.CompressionTest
 # This one test writes testdata/golden/*.bin, testdata/protobuf/*.pb, and
 # testdata/compression-report.md. Run it after ANY wire/schema/dict change,
 # then re-run the other 4 suites against the new goldens.
 
 # Publish for local Android consumer testing (resolves as org.meshtastic:takpacket-sdk[-jvm]:<VERSION>)
-cd kotlin && ./gradlew publishToMavenLocal        # then build Android with -PuseMavenLocal
+cd kotlin && KOTLIN_CLI_JAVA_OPTIONS=-Dmaven.repo.local=/tmp/tak-m2 ./kotlin publish mavenLocal   # stages into /tmp/tak-m2 (add it as a Maven repository in the consumer); the Toolchain never signs Maven Local
 ```
 
 ## Wire format (critical constants)
@@ -137,7 +137,7 @@ cd kotlin && ./gradlew publishToMavenLocal        # then build Android with -Pus
 - Aircraft fixtures use the same area at different altitudes
 - `delete_event.xml` uses 0,0 (intentional — delete events have no location)
 - Adding a fixture: just drop the `.xml` file; `TestFixtures.kt` auto-discovers from `testdata/cot_xml/`
-- After adding: run `./gradlew jvmTest` from `kotlin/` to regenerate goldens, then commit the new `.bin`, `.pb`, and updated `compression-report.md`
+- After adding: run `./kotlin test -m takpacket-sdk -p jvm` from `kotlin/` to regenerate goldens, then commit the new `.bin`, `.pb`, and updated `compression-report.md`
 
 ## Dictionary retraining
 
@@ -150,17 +150,17 @@ cd kotlin && ./gradlew publishToMavenLocal        # then build Android with -Pus
 
 ## Common pitfalls
 
-1. **Running `./gradlew test` instead of `./gradlew jvmTest`** — KMP has no root `test` task; use `jvmTest` for the JVM target
+1. **Running `./kotlin test` with no `-p`** — it runs every platform this machine can, and the js and wasmWasi targets have no test task; name the platforms (`-p jvm`, `-p wasmJs`, `-p linuxX64`, `-p macosArm64`, `-p iosSimulatorArm64`)
 2. **Forgetting `git submodule update --init --recursive`** — the TypeScript binding loads `protobufs/meshtastic/atak.proto` at runtime and the manual Swift/Python/C# regeneration reads it, so both fail without the submodule
-3. **Stale golden files after fixture changes** — first `./gradlew jvmTest` run regenerates goldens but `CompatibilityTest.all golden files exist` may fail; second run is steady state
-4. **Kotlin consumers take the KMP coordinate** — `org.meshtastic:takpacket-sdk`, which Gradle resolves to the matching variant (Android gets `jvm()`). The `-jvm` coordinate (`org.meshtastic:takpacket-sdk-jvm`, or `com.github.meshtastic.TAKPacket-SDK:takpacket-sdk-jvm` on JitPack) is only for consumers without Gradle module metadata. iOS consumers use the `MeshtasticTAK` Swift package rather than the Kotlin/Native klibs.
+3. **Stale golden files after fixture changes** — first `./kotlin test -p jvm` run regenerates goldens but `CompatibilityTest.all golden files exist` may fail; second run is steady state
+4. **Kotlin consumers take the KMP coordinate** — `org.meshtastic:takpacket-sdk`, which Gradle resolves to the matching variant (Android gets `jvm()`). The `-jvm` coordinate (`org.meshtastic:takpacket-sdk-jvm`) is only for consumers without Gradle module metadata. iOS consumers use the `MeshtasticTAK` Swift package rather than the Kotlin/Native klibs.
 5. **Swift protoc visibility** — always pass `--swift_opt=Visibility=Public` or the generated types are internal and break downstream consumers
 6. **Negative speed/course from ATAK** — ATAK sends `speed="-1.0"` for stationary; the parser clamps negatives to 0 (uint32 field)
 7. **IEEE 754 rounding on longitude assertions** — use `roundToInt()` not `toInt()` when comparing `(lon * 1e7)` to `longitudeI`
 8. **TypeScript zstd-napi: set `windowLog` BEFORE `loadDictionary`.** `windowLog` is a *compression* parameter (unlike the frame-only `contentSizeFlag`/`checksumFlag`/`dictIDFlag`, which are safe to set after). Setting it after the dict is loaded silently resets the digested dictionary → worse ratios AND "Data corruption" on decode. zstd-napi also does NOT auto-size its window to a large loaded dict, so without an explicit `windowLog` (≥ enough to cover the dict, e.g. 21 for a 512 KB dict) it misses deep dict matches and compresses small inputs much worse than the other bindings. Also set `windowLogMax` on the decompressor so it accepts peers' large-window frames. The other 4 bindings auto-size their window — only TS needs this.
 9. **Never `glob` dicts in deploy** — `TAKPacket-ZTSD/deploy.sh` copies the two canonical dict filenames by name. A `cp output/*.zstd` glob leaks sweep candidates (`dict_non_aircraft_<size>.zstd`) into every binding's shipped resources (megabytes of dead weight). The runtime loaders read exact filenames only.
 10. **Phantom "optimizations" that were evaluated and NOT shipped** — do not re-introduce or document these as done: `course` stays `uint32` degrees×100 (NOT whole degrees), `uid` stays `string` (NOT 16 raw bytes — UUID case-sensitivity would corrupt ATAK object correlation), `stale_seconds` stays tag 16 (NOT renumbered), `altitude` stays plain `sint32` (the `optional`-to-omit-sentinel attempt *regressed* worst case because the dict already crushes the 9999999 sentinel). Lesson: field-level micro-opts are ≈0 after the dictionary for constant/sentinel values — measure before assuming a saving.
-11. **Regenerate goldens after any wire/schema/dict change**, then re-run all 5 suites. `CompatibilityTest` golden mismatches after such a change are EXPECTED — regenerate (item above), don't "fix" the test. The full `jvmTest` run regenerates the report as a side effect, so snapshot `git show HEAD:testdata/compression-report.md` for before/after comparisons, not a `/tmp` copy taken mid-run.
+11. **Regenerate goldens after any wire/schema/dict change**, then re-run all 5 suites. `CompatibilityTest` golden mismatches after such a change are EXPECTED — regenerate (item above), don't "fix" the test. The full JVM test run regenerates the report as a side effect, so snapshot `git show HEAD:testdata/compression-report.md` for before/after comparisons, not a `/tmp` copy taken mid-run.
 12. **`reserved` inside a `oneof` is invalid proto3** — reserve dropped oneof tags at the *message* level (e.g. `reserved 30;` for the old `bool pli`), not inside the `oneof` block. Wire AND protoc reject it (protoc silently no-ops, leaving stale generated code).
 
 ## Commit conventions
@@ -180,8 +180,7 @@ cd kotlin && ./gradlew publishToMavenLocal        # then build Android with -Pus
 
 - **CI** (`.github/workflows/ci.yml`): all 5 platforms tested on push/PR to main/master
 - **Bump version** (`.github/workflows/bump-version.yml`): manual dispatch with a version; stamps all five version sources via `scripts/bump-version.sh`, cuts the changelog, and opens the release PR.
-- **Release** (`.github/workflows/release.yml`): dispatch with `version` (and optional `dry_run`) on `main`, or push a `vX.Y.Z` tag on `main`. Gates on `main`, all five version sources equal to the requested version, the changelog section, green required CI on the commit (`scripts/release-checks.sh green-ci`) and no `-SNAPSHOT` in the staged POMs (`no-snapshots`), then tests all platforms, **publishes `org.meshtastic:takpacket-sdk` to Maven Central** (`publishAndReleaseToMavenCentral`), pushes the tag, and creates or updates the GitHub Release with the per-language packages attached. It probes repo1.maven.org first, so a re-run skips an already-published version. A dry run tags, publishes and releases nothing. Steps in `RELEASING.md`.
-- **JitPack** (`jitpack.yml`): fallback channel, triggered by git tags — runs `publishToMavenLocal` and serves the artifacts under `com.github.meshtastic:TAKPacket-SDK:<tag>`. Cold build ~120-150s; trigger URL: `https://jitpack.io/com/github/meshtastic/TAKPacket-SDK/<tag>/TAKPacket-SDK-<tag>.pom`
+- **Release** (`.github/workflows/release.yml`): dispatch with `version` (and optional `dry_run`) on `main`, or push a `vX.Y.Z` tag on `main`. Gates on `main`, all five version sources equal to the requested version, the changelog section, green required CI on the commit (`scripts/release-checks.sh green-ci`) and no `-SNAPSHOT` in the staged POMs (`no-snapshots`), then tests all platforms, **publishes `org.meshtastic:takpacket-sdk` to Maven Central** (`./kotlin publish mavenCentral`, `publishingMode: manual`), pushes the tag, and creates or updates the GitHub Release with the per-language packages attached. It probes repo1.maven.org first, so a re-run skips an already-published version. A dry run tags, publishes and releases nothing. Steps in `RELEASING.md`.
 
 ## Downstream consumers
 
@@ -215,7 +214,7 @@ hazard.
    grep -nE '\b\d{1,3}\.\d{5,}\b|ANDROID-[0-9a-f]{12,}|\b(192\.168|10\.|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+\b' /tmp/<file>.xml
    ```
    Hits on coords with 5+ decimal places, non-sequential ANDROID hex, or RFC 1918 IPs mean it's still dirty. (Sequential `ANDROID-0+\d+` is allowed — that's the test-fake convention.)
-4. Regenerate goldens from `kotlin/` via `./gradlew jvmTest --tests "CompressionTest.generate compression report" --rerun-tasks` so the derived `.pb` / `.bin` artifacts pick up the clean strings. The Kotlin test writes both into `testdata/golden/` and `testdata/protobuf/`.
+4. Regenerate goldens from `kotlin/` via `./kotlin test -m takpacket-sdk -p jvm --include-classes org.meshtastic.tak.CompressionTest` so the derived `.pb` / `.bin` artifacts pick up the clean strings. The Kotlin test writes both into `testdata/golden/` and `testdata/protobuf/`.
 
 **If a leak ships to master:**
 

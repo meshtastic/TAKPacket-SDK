@@ -1,13 +1,10 @@
-# Kotlin / Gradle
-kotlin/.gradle/
+# Kotlin Toolchain
 kotlin/build/
 kotlin/out/
-kotlin/local.properties
+kotlin/.kotlin/
 *.class
 # JVM crash logs (e.g. from a Kotlin/Native linker crash) land in the cwd, not build/
 hs_err_pid*.log
-# Keep gradle-wrapper.jar (conventional to commit)
-!kotlin/gradle/wrapper/gradle-wrapper.jar
 
 # Swift
 swift/.build/
@@ -61,7 +58,6 @@ dist/
 *.tgz
 *.jar
 *.war
-!kotlin/gradle/wrapper/gradle-wrapper.jar
 
 # Test outputs (generated, not committed except compression-report.md)
 **/test-reports/

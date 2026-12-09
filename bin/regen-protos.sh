@@ -13,7 +13,7 @@ set -euo pipefail
 #   protoc-gen-swift  SWIFT_PROTOBUF_VERSION, which tracks the `from:` pin in
 #                     swift/Package.swift
 #
-# Kotlin regenerates on every gradle build and TypeScript loads the .proto at
+# Kotlin takes the published org.meshtastic:protobufs artifact (bump kotlin/gradle/libs.versions.toml) and TypeScript loads the .proto at
 # runtime via protobufjs, so neither appears here.
 
 PROTOC_VERSION="${PROTOC_VERSION:-33.2}"
@@ -192,7 +192,7 @@ protoc \
     --proto_path="$WELL_KNOWN" \
     "${ABS_PROTOS[@]}"
 
-echo "  Kotlin: regenerates on gradle build (no action needed)"
+echo "  Kotlin: bump org.meshtastic:protobufs in kotlin/gradle/libs.versions.toml (no codegen here)"
 echo "  TypeScript: loads the .proto at runtime (no action needed)"
 echo "Done. Review the diff: a change to a generator version marker without a"
 echo "schema change means the toolchain, not the schema, moved."

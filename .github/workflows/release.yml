@@ -24,12 +24,14 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
 jobs:
   release:
     name: Gate, publish to Maven Central & release
-    # macOS because `swift test` needs it. The green-CI gate can wait 45 minutes and the
-    # consistency check polls Maven Central for 25, on top of five test suites and a
-    # signed all-target publish.
+    # macOS because `swift test` needs it and the Toolchain builds Apple targets only on a Mac.
+    # The green-CI gate can wait 45 minutes, on top of five test suites and an all-target publish.
     runs-on: macos-latest
     timeout-minutes: 180
     permissions:
@@ -74,21 +76,21 @@ jobs:
           V: ${{ steps.version.outputs.version }}
         run: |
           VERSION_FILE=$(tr -d '[:space:]' < VERSION)
-          VERSION_GRADLE=$(grep -E "^VERSION_NAME=" kotlin/gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
+          VERSION_MODULE=$(yq -r '.settings.publishing.version' kotlin/takpacket-sdk/module.yaml | tr -d '[:space:]')
           VERSION_PYTHON=$(grep -E '^version\s*=' python/pyproject.toml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
           VERSION_NPM=$(grep -E '^\s*"version"\s*:' typescript/package.json | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
           VERSION_CSHARP=$(grep -oE '<Version>[^<]+</Version>' csharp/src/Meshtastic.TAK/Meshtastic.TAK.csproj | head -1 | sed -E 's|<Version>([^<]+)</Version>|\1|')
 
           echo "requested:                    $V"
           echo "VERSION:                      $VERSION_FILE"
-          echo "kotlin/gradle.properties:     $VERSION_GRADLE"
+          echo "kotlin module.yaml:            $VERSION_MODULE"
           echo "python/pyproject.toml:        $VERSION_PYTHON"
           echo "typescript/package.json:      $VERSION_NPM"
           echo "csharp/Meshtastic.TAK.csproj: $VERSION_CSHARP"
 
           FAIL=0
           for SOURCE in "VERSION:$VERSION_FILE" \
-                        "kotlin/gradle.properties:$VERSION_GRADLE" \
+                        "kotlin/takpacket-sdk/module.yaml:$VERSION_MODULE" \
                         "python/pyproject.toml:$VERSION_PYTHON" \
                         "typescript/package.json:$VERSION_NPM" \
                         "csharp/Meshtastic.TAK.csproj:$VERSION_CSHARP"; do
@@ -144,28 +146,25 @@ jobs:
           printf '%s\n' "$NOTES" >> release-notes.md
           cat release-notes.md
 
-      # CI does not run on tags, so the five suites the main ruleset requires are only
-      # guaranteed by those checks having passed on this exact commit.
+      # CI does not run on tags, so the suites are only guaranteed by their checks having passed on
+      # this exact commit: every check the main ruleset requires, the Linux Kotlin job among them.
       - name: Require green CI on the commit being released
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/release-checks.sh green-ci "$(git rev-parse HEAD)"
+        run: |
+          scripts/release-checks.sh green-ci "$(git rev-parse HEAD)"
 
       # ── Set up every runtime ────────────────────────────────────────────
 
-      - name: Setup JDK 25
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
+      # The ./kotlin wrapper provisions the Toolchain and its own JDK, so there is no setup-java step.
+      - name: Stage the Maven Local directory
+        run: echo "MAVEN_LOCAL=$RUNNER_TEMP/m2" >> "$GITHUB_ENV"
 
-      - name: Cache Konan (Kotlin/Native toolchain)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('kotlin/gradle/libs.versions.toml', 'kotlin/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            konan-${{ runner.os }}-
+          working-directory: kotlin
+          cache: false
 
       - name: Setup Python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -190,11 +189,16 @@ jobs:
 
       # ── Run all tests ───────────────────────────────────────────────────
 
-      - name: Test Kotlin
+      - name: Build Kotlin
         working-directory: kotlin
-        env:
-          DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-        run: ./gradlew jvmTest --quiet
+        run: ./kotlin build
+
+      - name: Test Kotlin (JVM, Wasm, macOS)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          working-directory: kotlin
+          title: "Release gate: JVM, Wasm, macosArm64"
+          args: -m takpacket-sdk -p jvm -p wasmJs -p macosArm64
 
       - name: Test Swift
         working-directory: swift
@@ -216,23 +220,19 @@ jobs:
 
       # ── Stage and check the Maven artifacts ─────────────────────────────
 
-      - name: Stage signed artifacts locally
+      # The Toolchain never signs a Maven Local publication; signing happens on the Central upload.
+      - name: Stage artifacts locally
         working-directory: kotlin
-        env:
-          DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
-        run: ./gradlew publishToMavenLocal --no-configuration-cache --stacktrace
+        run: KOTLIN_CLI_JAVA_OPTIONS="-Dmaven.repo.local=$MAVEN_LOCAL" ./kotlin publish mavenLocal
 
       - name: Refuse a -SNAPSHOT dependency
         run: scripts/release-checks.sh no-snapshots "${{ steps.version.outputs.version }}"
 
-      # ── Build the packages attached to the Release ──────────────────────
+      # Toolchains before 0.15.0 publish takpacket-sdk-wasmjs and takpacket-sdk-wasmwasi; a release under those ids strands consumers.
+      - name: Refuse renamed wasm artifacts
+        run: scripts/release-checks.sh wasm-ids "${{ steps.version.outputs.version }}"
 
-      - name: Build Kotlin JAR
-        working-directory: kotlin
-        env:
-          DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-        run: ./gradlew jvmJar --quiet
+      # ── Build the packages attached to the Release ──────────────────────
 
       - name: Build Python wheel
         working-directory: python
@@ -260,7 +260,7 @@ jobs:
           mkdir -p release-artifacts
 
           # Kotlin JAR: the main artifact, not -sources or -javadoc
-          cp "kotlin/build/libs/takpacket-sdk-jvm-${V}.jar" "release-artifacts/meshtastic-tak-${V}.jar"
+          cp "$MAVEN_LOCAL/org/meshtastic/takpacket-sdk-jvm/$V/takpacket-sdk-jvm-$V.jar" "release-artifacts/meshtastic-tak-${V}.jar"
           cp python/dist/*.whl python/dist/*.tar.gz release-artifacts/
           cp typescript/*.tgz release-artifacts/
           cp csharp/src/Meshtastic.TAK/bin/Release/*.nupkg release-artifacts/
@@ -273,7 +273,7 @@ jobs:
           V: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p maven-attestation
-          find ~/.m2/repository/org/meshtastic -path "*/$V/*" -type f \
+          find "$MAVEN_LOCAL/org/meshtastic" -path "*/$V/*" -type f \
             \( -name '*.jar' -o -name '*.klib' -o -name '*.pom' -o -name '*.module' \) \
             -exec cp {} maven-attestation/ \;
           ls -1 maven-attestation
@@ -287,10 +287,15 @@ jobs:
             release-artifacts/*
 
       - name: Check Maven Central state
-        # Sonatype rejects a re-upload, so a re-run after a partial release skips the publish.
+        # Sonatype rejects a re-upload, so a re-run after a partial release skips the publish. With
+        # publishingMode manual a finished upload is still pending in the Portal and repo1 shows
+        # nothing, so the GitHub Release, which is created right after the upload, also counts as
+        # published. A run that died between the upload and the Release creates a second pending
+        # deployment on re-run; drop it in the Portal.
         id: central
         env:
           V: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Only a 404 means unpublished; anything else stops the release rather than guess.
           for _ in 1 2 3 4 5; do
@@ -299,7 +304,15 @@ jobs:
             echo "Maven Central POM probe for $V: HTTP $HTTP"
             case "$HTTP" in
               200) echo "published=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
-              404) echo "published=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+              404)
+                if gh release view "v$V" >/dev/null 2>&1; then
+                  echo "::notice::Release v$V exists, so the upload already ran; release it in the Central Portal if it is still pending"
+                  echo "published=true" >> "$GITHUB_OUTPUT"
+                else
+                  echo "published=false" >> "$GITHUB_OUTPUT"
+                fi
+                exit 0
+                ;;
             esac
             sleep 20
           done
@@ -324,15 +337,15 @@ jobs:
           git tag -a "v$V" -m "v$V"
           git push origin "v$V"
 
+      # publishingMode is manual: the upload waits in the Central Portal to be released by hand.
       - name: Publish to Maven Central
         if: env.DRY_RUN != 'true' && steps.central.outputs.published != 'true'
         working-directory: kotlin
         env:
-          DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.OSSRH_USERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.OSSRH_PASSWORD }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
-        run: ./gradlew publishAndReleaseToMavenCentral --no-configuration-cache --stacktrace
+          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
+          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}
+        run: ./kotlin publish mavenCentral
 
       - name: Create or update the GitHub Release
         if: env.DRY_RUN != 'true'
@@ -344,8 +357,9 @@ jobs:
           files: release-artifacts/*
 
       # Both halves must be present: the tag for SPM consumers, the POM for Gradle ones.
-      # A missing tag fails the job; a POM still missing after 25 minutes is Central
-      # Portal to repo1.maven.org propagation, so it warns.
+      # A missing tag fails the job. The upload waits for a manual release in the Central
+      # Portal (publishingMode: manual), so a POM that has not appeared only warns, at once,
+      # rather than holding a macOS runner for the Portal click.
       - name: Verify release consistency
         if: env.DRY_RUN != 'true'
         env:
@@ -360,18 +374,11 @@ jobs:
           fi
 
           POM="https://repo1.maven.org/maven2/org/meshtastic/takpacket-sdk-jvm/$V/takpacket-sdk-jvm-$V.pom"
-          HTTP=000
-          for i in $(seq 1 25); do
-            HTTP=$(curl -sS -o /dev/null -w "%{http_code}" "$POM")
-            if [ "$HTTP" = 200 ]; then
-              echo "ok   $POM (attempt $i)"
-              break
-            fi
-            echo "wait $POM: HTTP $HTTP (attempt $i/25)"
-            sleep 60
-          done
-          if [ "$HTTP" != 200 ]; then
-            echo "::warning::$POM has not synced after 25 minutes. The publish step succeeded, so this is Central Portal propagation; confirm it resolves before downstream consumers bump."
+          HTTP=$(curl -sS -o /dev/null -w "%{http_code}" "$POM" || echo 000)
+          if [ "$HTTP" = 200 ]; then
+            echo "ok   $POM"
+          else
+            echo "::warning::$POM is not on Central yet (HTTP $HTTP). Release the deployment in the Central Portal, then confirm it resolves before downstream consumers bump."
           fi
 
       - name: Dry-run summary

@@ -6,14 +6,13 @@
 # workflow's "Verify version sources agree" step hard-fails before publishing:
 #
 #   VERSION                                      → workflow tag, release title, artifact names
-#   kotlin/gradle.properties:VERSION_NAME        → Maven Central + JitPack coordinate
+#   kotlin/takpacket-sdk/module.yaml             → Maven Central coordinate (settings.publishing.version)
 #   python/pyproject.toml:version                → PyPI wheel/sdist
 #   typescript/package.json:version              → npm tarball
 #   csharp/.../Meshtastic.TAK.csproj:<Version>   → NuGet package
 #
-# JitPack and source builds read the COMMITTED gradle.properties (not any
-# CI-injected -P flag), so the files themselves must carry the version. Edit
-# one place — here — instead of five by hand.
+# Source builds read the COMMITTED module.yaml, so the files themselves must
+# carry the version. Edit one place — here — instead of five by hand.
 #
 # Usage:  scripts/bump-version.sh <version>     e.g. scripts/bump-version.sh 0.7.0
 #
@@ -37,7 +36,7 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-GRADLE="kotlin/gradle.properties"
+MODULE="kotlin/takpacket-sdk/module.yaml"
 PYPROJECT="python/pyproject.toml"
 PACKAGE_JSON="typescript/package.json"
 CSPROJ="csharp/src/Meshtastic.TAK/Meshtastic.TAK.csproj"
@@ -50,8 +49,9 @@ sedi() {
 # 1) VERSION — whole file, preserve the trailing newline.
 printf '%s\n' "$VERSION" > VERSION
 
-# 2) kotlin/gradle.properties — the VERSION_NAME line.
-sedi -E "s/^VERSION_NAME=.*/VERSION_NAME=${VERSION}/" "$GRADLE"
+# 2) kotlin/takpacket-sdk/module.yaml — `version:` under `settings.publishing`. The range stops at the
+#    first `    version:` after `  publishing:`, so `kotlin.version` is never touched.
+sedi -E "/^  publishing:/,/^    version:/ s/^(    version:).*/\1 ${VERSION}/" "$MODULE"
 
 # 3) python/pyproject.toml — the [project] version (anchored at column 0 so it
 #    never touches requires-python or dependency version pins).
@@ -67,20 +67,20 @@ sedi -E "s|<Version>[^<]*</Version>|<Version>${VERSION}</Version>|" "$CSPROJ"
 # ── Verify, using the SAME extraction the Release workflow uses, so a green run
 #    here guarantees a green "Verify version sources agree" step. ──────────────
 V_FILE="$(tr -d '[:space:]' < VERSION)"
-V_GRADLE="$(grep -E '^VERSION_NAME=' "$GRADLE" | cut -d'=' -f2 | tr -d '[:space:]')"
+V_MODULE="$(yq -r '.settings.publishing.version' "$MODULE" | tr -d '[:space:]')"
 V_PYTHON="$(grep -E '^version[[:space:]]*=' "$PYPROJECT" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')"
 V_NPM="$(grep -E '^[[:space:]]*"version"[[:space:]]*:' "$PACKAGE_JSON" | head -1 | sed -E 's/.*"([^"]+)".*/\1/')"
 V_CSHARP="$(grep -oE '<Version>[^<]+</Version>' "$CSPROJ" | head -1 | sed -E 's|<Version>([^<]+)</Version>|\1|')"
 
 printf '\nVersion sources after bump:\n'
 printf '  %-32s %s\n' "VERSION"                  "$V_FILE"
-printf '  %-32s %s\n' "kotlin/gradle.properties" "$V_GRADLE"
+printf '  %-32s %s\n' "kotlin module.yaml" "$V_MODULE"
 printf '  %-32s %s\n' "python/pyproject.toml"    "$V_PYTHON"
 printf '  %-32s %s\n' "typescript/package.json"  "$V_NPM"
 printf '  %-32s %s\n' "csharp .csproj"           "$V_CSHARP"
 
 FAIL=0
-for pair in "VERSION:$V_FILE" "$GRADLE:$V_GRADLE" "$PYPROJECT:$V_PYTHON" \
+for pair in "VERSION:$V_FILE" "$MODULE:$V_MODULE" "$PYPROJECT:$V_PYTHON" \
             "$PACKAGE_JSON:$V_NPM" "$CSPROJ:$V_CSHARP"; do
   if [[ "${pair##*:}" != "$VERSION" ]]; then
     echo "error: ${pair%%:*} did not update cleanly (got '${pair##*:}', wanted '$VERSION')" >&2

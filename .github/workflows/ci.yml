@@ -14,95 +14,115 @@ concurrency:
 permissions:
   contents: read
 
+# The ./kotlin wrapper provisions the Toolchain and its own JDK, so there is no setup-java step.
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
 
 jobs:
-  kotlin:
-    name: Kotlin
+  # Lint, the JVM/Wasm/linuxX64 tests that execute on Linux, and Kover. The Linux build
+  # skips every Apple target, so the full build and the API check run on macOS below.
+  kotlin-linux:
+    name: Kotlin (Linux - lint, JVM/Wasm/linuxX64 tests, coverage)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          submodules: true
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-      - name: Static analysis (Spotless + detekt)
+          working-directory: kotlin
+
+      - name: Build every module
         working-directory: kotlin
-        # Spotless (ktlint via .editorconfig) enforces formatting; detekt runs the
-        # default ruleset (legacy findings grandfathered in config/detekt/baseline.xml).
-        run: ./gradlew spotlessCheck detekt --stacktrace
-      - name: Cache Konan (Kotlin/Native toolchain)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        run: ./kotlin build
+
+      # plugins/ is vendored from meshtastic/toolchain-plugins: change a plugin there, then re-run the sync.
+      - name: Vendored plugins match the lock and upstream
+        working-directory: kotlin
+        run: scripts/sync-toolchain-plugins.sh --verify
+
+      # lint also refuses test names Kotlin/Native rejects (commas, parentheses).
+      - name: Lint (detekt and ktlint)
+        working-directory: kotlin
+        run: ./kotlin check detekt lint -m takpacket-sdk -m codegen
+
+      # No js or wasmWasi test task exists in the Toolchain, so those two targets are compiled but not run.
+      - name: Tests (JVM, Wasm, linuxX64)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('kotlin/gradle/libs.versions.toml', 'kotlin/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            konan-${{ runner.os }}-
-      - name: Check public API (BCV — JVM + klib/native ABI)
+          working-directory: kotlin
+          title: "Linux: JVM, Wasm, linuxX64"
+          args: -m takpacket-sdk -p jvm -p wasmJs -p linuxX64
+
+      # The agent is enabled only for this step, through yq on a copy in the runner's checkout; the committed
+      # module.yaml carries no Kover line, so a local `./kotlin test` runs without it.
+      - name: Kover agent
         working-directory: kotlin
-        # Validates api/takpacket-sdk.api (JVM) and api/takpacket-sdk.klib.api
-        # (merged native/common surface). The Linux runner can't build the Apple
-        # targets, so BCV skips them and trusts the committed dump; the full
-        # 12-target klib dump is regenerated on macOS via `./gradlew apiDump`.
-        run: ./gradlew apiCheck --stacktrace
-      - name: Test (JVM + JS + Wasm/JS + Wasm/WASI + Linux native)
-        working-directory: kotlin
-        # KMP has no top-level `test` task — each target has its own `<target>Test`.
-        # The common suites (RoundTrip/Resilience/Decode via InlinedFixtures) are
-        # compiled per target but only execute when their task is invoked, so run
-        # every target this Linux runner can build: jvmTest + jsTest + wasmJsTest
-        # + wasmWasiTest + linuxX64Test. wasmWasi runs via the same nodejs()
-        # runner as wasmJs (see kotlin { wasmWasi { nodejs() } }), so it needs no
-        # extra CI setup. The Apple/native targets run on the macOS leg below.
-        run: ./gradlew jvmTest jsTest wasmJsTest wasmWasiTest linuxX64Test --stacktrace
+        env:
+          KOVER_DIR: ${{ runner.temp }}/kover
+        run: |
+          mkdir -p "$KOVER_DIR"
+          curl -fsSL -o "$KOVER_DIR/kover-jvm-agent-0.9.11.jar" \
+            https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kover-jvm-agent/0.9.11/kover-jvm-agent-0.9.11.jar
+          curl -fsSL -o "$KOVER_DIR/kover-cli-0.9.11.jar" \
+            https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kover-cli/0.9.11/kover-cli-0.9.11.jar
+          echo "f1f861d50ccffd207ad6b4472da038d27961a396c5674ba7f850c01a15287bc0  $KOVER_DIR/kover-jvm-agent-0.9.11.jar" | sha256sum -c -
+          echo "6889035c98fd91484f0d37e799d73a58322a64bdcba446a2cc3a6cdaf7ff6d56  $KOVER_DIR/kover-cli-0.9.11.jar" | sha256sum -c -
+          printf 'report.file=%s/takpacket-sdk.ic\n' "$KOVER_DIR" > "$KOVER_DIR/agent.args"
+          KOVER_DIR="$KOVER_DIR" yq -i '.settings.jvm.test.freeJvmArgs = ["-javaagent:" + strenv(KOVER_DIR) + "/kover-jvm-agent-0.9.11.jar=file:" + strenv(KOVER_DIR) + "/agent.args"]' takpacket-sdk/module.yaml
+
+      - name: Tests (JVM with Kover)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          working-directory: kotlin
+          title: "Linux: JVM with Kover"
+          args: -m takpacket-sdk -p jvm
+
       - name: Coverage report (Kover XML)
         working-directory: kotlin
-        run: ./gradlew koverXmlReport
+        env:
+          KOVER_DIR: ${{ runner.temp }}/kover
+        run: |
+          java -jar "$KOVER_DIR/kover-cli-0.9.11.jar" report "$KOVER_DIR/takpacket-sdk.ic" \
+            --classfiles build/artifacts/CompiledJvmArtifact/takpacket-sdkjvm/kotlin-output --src takpacket-sdk/src \
+            --xml "$KOVER_DIR/report.xml"
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          files: kotlin/build/reports/kover/report.xml
+          files: ${{ runner.temp }}/kover/report.xml
+          disable_search: true
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: kotlin-test-results
-          path: kotlin/build/reports/tests/
 
-  kotlin-native:
-    name: Kotlin (Apple/native)
+  # Apple tests need macOS, and the API check runs here because it reads every target's klib,
+  # Apple ones included. The job keeps the name `Kotlin` that the main ruleset requires, and
+  # release.yml requires it green on the commit it releases.
+  kotlin:
+    name: Kotlin
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          submodules: true
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
-      - name: Cache Konan (Kotlin/Native toolchain)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('kotlin/gradle/libs.versions.toml', 'kotlin/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            konan-${{ runner.os }}-
-      - name: Test (Apple/native targets)
+          working-directory: kotlin
+
+      - name: Build every module
         working-directory: kotlin
-        # The ubuntu Kotlin job can't build the Apple targets, so 12/13 targets
-        # never ran their tests. Execute the Apple/native suites here — the same
-        # common RoundTrip/Resilience/Decode suites (via InlinedFixtures), just on
-        # macosArm64 + iosSimulatorArm64.
-        run: ./gradlew macosArm64Test iosSimulatorArm64Test --stacktrace
+        run: ./kotlin build
+
+      - name: Tests (macOS, iOS simulator)
+        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        with:
+          working-directory: kotlin
+          title: "macOS: macosArm64, iosSimulatorArm64"
+          args: -m takpacket-sdk -p macosArm64 -p iosSimulatorArm64
+
+      - name: API check
+        working-directory: kotlin
+        run: ./kotlin run -m abitool -- check "$PWD/build" api takpacket-sdk
 
   swift:
     name: Swift
@@ -161,48 +181,3 @@ jobs:
       - name: Test
         working-directory: csharp
         run: dotnet test --verbosity normal
-
-  publish-snapshot:
-    name: Publish Snapshot
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [kotlin, kotlin-native, swift, python, typescript, csharp]
-    # This job only publishes Kotlin artifacts, and Kotlin/Native cross-compiles
-    # the Apple klibs from any host — verified on 2.4.10, where a Linux
-    # publishToMavenLocal emits the same 14 artifacts Maven Central holds for
-    # 0.9.1, iOS/tvOS/macOS klibs included. The Apple *tests* it depends on
-    # already ran on macOS in `kotlin-native` and `swift`, which `needs` above
-    # makes a hard precondition, so nothing here needs a macOS runner.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: true
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-      - name: Cache Konan (Kotlin/Native toolchain)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('kotlin/gradle/libs.versions.toml', 'kotlin/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            konan-${{ runner.os }}-
-
-      - name: Compute snapshot version
-        id: version
-        run: |
-          RELEASE_VERSION=$(grep '^VERSION_NAME=' kotlin/gradle.properties | cut -d= -f2)
-          IFS='.' read -r major minor patch <<< "$RELEASE_VERSION"
-          SNAPSHOT_VERSION="${major}.${minor}.$((patch + 1))-SNAPSHOT"
-          echo "snapshot=$SNAPSHOT_VERSION" >> "$GITHUB_OUTPUT"
-      - name: Publish to Maven Central (snapshots)
-        working-directory: kotlin
-        run: >-
-          ./gradlew publishAllPublicationsToMavenCentralRepository
-          -PVERSION_NAME=${{ steps.version.outputs.snapshot }}
-          --stacktrace
-        env:
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.OSSRH_USERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.OSSRH_PASSWORD }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}

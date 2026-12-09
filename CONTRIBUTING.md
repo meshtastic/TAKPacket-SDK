@@ -29,7 +29,7 @@ kotlin/ swift/ python/ typescript/ csharp/   the five bindings
 
 | Binding | Needs |
 |---------|-------|
-| Kotlin | **JDK 21** (`export JAVA_HOME=…jdk21`). Use the bundled `./gradlew`. |
+| Kotlin | Nothing to install: `kotlin/kotlin` (`./kotlin`) provisions the Kotlin Toolchain and its JDK. Apple targets build only on macOS. |
 | Swift | Xcode toolchain. Unit tests need the Xcode `Testing` module (won't run CLI-only). |
 | Python | `python/.venv` with `protobuf` + `zstandard`: `python -m venv python/.venv && python/.venv/bin/pip install -e "python[dev]"` |
 | TypeScript | Node.js + npm. |
@@ -45,7 +45,7 @@ git submodule update --init --recursive
 
 ```sh
 # Individual bindings
-cd kotlin && ./gradlew jvmTest            # needs JAVA_HOME=JDK21 (KMP has no root `test` task — use jvmTest)
+cd kotlin && ./kotlin test -m takpacket-sdk -p jvm    # name the platforms; js and wasmWasi have no test task
 cd swift && swift test                    # needs Xcode Testing module
 cd python && .venv/bin/python -m pytest -q
 cd typescript && npm install && npm run build && npm test
@@ -55,13 +55,24 @@ cd csharp && dotnet test
 ./build.sh test
 ```
 
+Kotlin lint and the public API check (run from `kotlin/`):
+
+```sh
+./kotlin check detekt lint -m takpacket-sdk -m codegen                                # ./kotlin do lintFormat fixes ktlint findings
+./kotlin build && ./kotlin run -m abitool -- check "$PWD/build" api takpacket-sdk     # macOS only
+./kotlin build && ./kotlin run -m abitool -- dump "$PWD/build" api takpacket-sdk      # rewrite api/ after an intended change
+```
+
+The API check reads every target's klib, Apple ones included, so it runs on macOS only; on Linux
+`./kotlin build` skips the Apple targets and `abitool` refuses to compare without them.
+
 ## Regenerating golden files (Kotlin is canonical)
 
 Kotlin generates every `.pb` and `.bin` golden and the compression report; the other four
 bindings validate against them. After **any** wire / schema / dictionary change:
 
 ```sh
-cd kotlin && ./gradlew jvmTest --tests "*CompressionTest*generate compression report*"
+cd kotlin && ./kotlin test -m takpacket-sdk -p jvm --include-classes org.meshtastic.tak.CompressionTest
 ```
 
 This writes `testdata/golden/*.bin`, `testdata/protobuf/*.pb`, and
@@ -72,7 +83,7 @@ test.
 ## Adding a test fixture
 
 Drop a `.xml` file into [`testdata/cot_xml/`](testdata/cot_xml/) — `TestFixtures.kt`
-auto-discovers it. Run `gradle jvmTest` to regenerate the goldens, then commit the new `.xml`,
+auto-discovers it. Run `./kotlin test -m takpacket-sdk -p jvm` from `kotlin/` to regenerate the goldens, then commit the new `.xml`,
 `.bin`, `.pb`, and the updated `compression-report.md`.
 
 ### ⚠️ PII / sensitive-data redaction — read before adding any real capture
@@ -102,7 +113,7 @@ Each binding generates browsable API docs from its in-source doc comments; the
 [GitHub Pages site](https://meshtastic.github.io/TAKPacket-SDK/).
 
 ```sh
-cd kotlin && ./gradlew dokkaGeneratePublicationHtml        # → kotlin/build/dokka/html
+scripts/dokka-kotlin.sh kotlin/build/dokka/html          # Dokka CLI → kotlin/build/dokka/html
 cd swift && swift package generate-documentation \         # DocC (macOS)
   --target MeshtasticTAK --transform-for-static-hosting \
   --hosting-base-path TAKPacket-SDK/swift --output-path ../site/swift
@@ -111,8 +122,8 @@ cd python && .venv/bin/pdoc meshtastic_tak -o docs         # pdoc → python/doc
 cd csharp && docfx docfx.json                              # DocFX → csharp/_site
 ```
 
-The same comments ship through each ecosystem's native channel: a Dokka **javadoc jar** on Maven
-Central, the **XML doc file** in the NuGet package, the **`.d.ts`** TSDoc in npm, the README as
+The same comments ship through each ecosystem's native channel: a README-only placeholder **javadoc jar** on Maven
+Central (the Dokka site above is the reference), the **XML doc file** in the NuGet package, the **`.d.ts`** TSDoc in npm, the README as
 the **PyPI** long description, and **DocC** Quick Help in Xcode.
 
 > **One-time setup:** to publish the Pages site, a repo admin must set **Settings → Pages →

@@ -2,11 +2,14 @@
 # Release gates shared by the release workflow and a maintainer's shell.
 #
 #   scripts/release-checks.sh green-ci <sha> [<check name>...]
-#       Wait for every named check run on <sha> and fail unless each one passed. With no names,
-#       the checks the `main` ruleset requires are used. Needs GH_TOKEN and GITHUB_REPOSITORY.
+#       Wait for every check the `main` ruleset requires on <sha>, plus each named one, and fail
+#       unless each one passed. Needs GH_TOKEN and GITHUB_REPOSITORY.
 #   scripts/release-checks.sh no-snapshots <version>
-#       Fail if any POM or Gradle module staged in ~/.m2 for <version> depends on a -SNAPSHOT.
+#       Fail if any POM or Gradle module staged in $MAVEN_LOCAL (default ~/.m2/repository) for <version> depends on a -SNAPSHOT.
 #       Maven Central rejects such a release only after the tag is already out.
+#   scripts/release-checks.sh wasm-ids <version>
+#       Fail unless $MAVEN_LOCAL stages takpacket-sdk-wasm-js and takpacket-sdk-wasm-wasi for <version>, the ids consumers resolve.
+#       Toolchains before 0.15.0 stage takpacket-sdk-wasmjs and takpacket-sdk-wasmwasi instead.
 set -euo pipefail
 
 die() {
@@ -15,7 +18,7 @@ die() {
 }
 
 usage() {
-  sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -27,23 +30,24 @@ green_ci() {
   # No mapfile: macOS runners ship Bash 3.2.
   local -a checks=() apps=()
   local name app
-  if [ $# -gt 0 ]; then
-    for name in "$@"; do
-      checks+=("$name")
-      apps+=("")
+  while IFS=$'\t' read -r name app; do
+    [ -n "$name" ] || continue
+    checks+=("$name")
+    apps+=("$app")
+  done < <(gh api "repos/$repo/rules/branches/main" \
+    --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | "\(.context)\t\(.integration_id // "")"')
+  local known i
+  for name in "$@"; do
+    known=false
+    for ((i = 0; i < ${#checks[@]}; i++)); do
+      [ "${checks[$i]}" != "$name" ] || known=true
     done
-  else
-    while IFS=$'\t' read -r name app; do
-      [ -n "$name" ] || continue
-      checks+=("$name")
-      apps+=("$app")
-    done < <(gh api "repos/$repo/rules/branches/main" \
-      --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | "\(.context)\t\(.integration_id // "")"')
-  fi
+    "$known" || { checks+=("$name"); apps+=(""); }
+  done
   [ ${#checks[@]} -gt 0 ] || die "no required checks on main and none named; refusing to release unchecked"
 
   local deadline=$((SECONDS + ${GREEN_CI_TIMEOUT:-2700}))
-  local i check conclusion
+  local check conclusion
   local -a filter
   for ((i = 0; i < ${#checks[@]}; i++)); do
     check="${checks[$i]}"
@@ -89,11 +93,22 @@ no_snapshots() {
   while IFS= read -r path; do
     staged+=("$path")
   done < <(find "$root" -path "*/$version/*" \( -name '*.pom' -o -name '*.module' \) 2>/dev/null)
-  [ ${#staged[@]} -gt 0 ] || die "nothing staged for $version under $root; run publishToMavenLocal first"
+  [ ${#staged[@]} -gt 0 ] || die "nothing staged for $version under $root; run ./kotlin publish mavenLocal first"
   local hits
   hits="$(grep -H -- '-SNAPSHOT' "${staged[@]}" || true)"
   [ -z "$hits" ] || die "$version depends on a -SNAPSHOT:"$'\n'"$hits"
   echo "ok   ${#staged[@]} staged POM/module files for $version, no -SNAPSHOT dependency"
+}
+
+wasm_ids() {
+  local version="$1"
+  local root="${MAVEN_LOCAL:-$HOME/.m2/repository}/org/meshtastic"
+  local id
+  for id in takpacket-sdk-wasm-js takpacket-sdk-wasm-wasi; do
+    [ -f "$root/$id/$version/$id-$version.pom" ] ||
+      die "$id is not staged for $version under $root: this Toolchain renames the wasm artifacts, and consumers resolve $id"
+  done
+  echo "ok   takpacket-sdk-wasm-js and takpacket-sdk-wasm-wasi staged for $version"
 }
 
 [ $# -ge 2 ] || usage
@@ -102,5 +117,6 @@ shift
 case "$cmd" in
   green-ci) green_ci "$@" ;;
   no-snapshots) no_snapshots "${1#v}" ;;
+  wasm-ids) wasm_ids "${1#v}" ;;
   *) usage ;;
 esac
