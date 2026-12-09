@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the changelog tooling
-        uses: jamesarich/meshtastic-dotgithub/actions/changelog@2c778785375cff86efea88800e9d818c247c0e8f # changelog
+        uses: jamesarich/meshtastic-dotgithub/actions/changelog@0a15cc533bae8fdb2e0823100089f05013d7b75c # changelog
 
       - name: Kotlin Toolchain setup
         uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
