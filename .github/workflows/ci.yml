@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the changelog tooling
-        uses: jamesarich/meshtastic-dotgithub/actions/changelog@7be985b4776be39d1ab18915e799619060cdb451 # changelog
+        uses: jamesarich/meshtastic-dotgithub/actions/changelog@2c778785375cff86efea88800e9d818c247c0e8f # changelog
 
       - name: Kotlin Toolchain setup
         uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
@@ -65,9 +65,9 @@ jobs:
           KOVER_DIR: ${{ runner.temp }}/kover
         run: |
           mkdir -p "$KOVER_DIR"
-          curl -fsSL -o "$KOVER_DIR/kover-jvm-agent-0.9.11.jar" \
+          curl -fsSL --retry 5 --retry-delay 10 -o "$KOVER_DIR/kover-jvm-agent-0.9.11.jar" \
             https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kover-jvm-agent/0.9.11/kover-jvm-agent-0.9.11.jar
-          curl -fsSL -o "$KOVER_DIR/kover-cli-0.9.11.jar" \
+          curl -fsSL --retry 5 --retry-delay 10 -o "$KOVER_DIR/kover-cli-0.9.11.jar" \
             https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kover-cli/0.9.11/kover-cli-0.9.11.jar
           echo "f1f861d50ccffd207ad6b4472da038d27961a396c5674ba7f850c01a15287bc0  $KOVER_DIR/kover-jvm-agent-0.9.11.jar" | sha256sum -c -
           echo "6889035c98fd91484f0d37e799d73a58322a64bdcba446a2cc3a6cdaf7ff6d56  $KOVER_DIR/kover-cli-0.9.11.jar" | sha256sum -c -
