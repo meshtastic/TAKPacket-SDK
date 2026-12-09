@@ -47,10 +47,13 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
+      sha: ${{ steps.version.outputs.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # History, to find the commit a merged release PR made when the queue pushed it with others.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Resolve version
@@ -60,15 +63,21 @@ jobs:
         run: |
           newest=$(awk '/^## \[/ && $0 !~ /^## \[Unreleased\]/ { v = substr($0, 5); sub(/\].*/, "", v); print v; exit }' CHANGELOG.md)
           release=true
+          sha=$(git rev-parse HEAD)
           case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE" in
             push:tag) V="${GITHUB_REF_NAME#v}" ;;
             push:branch)
               V="$newest"
+              # The release commit, not the head of a batch the merge queue pushed after it.
+              sha=$(git log -1 --format=%H -- CHANGELOG.md)
               # Any other CHANGELOG.md edit, or a revert, names a version that is already out.
-              if [ -n "$(git ls-remote --tags origin "refs/tags/v$V")" ]; then
-                echo "::notice::v$V is already tagged; nothing to release"
-                release=false
-              fi
+              rc=0
+              git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null || rc=$?
+              case "$rc" in
+                0) echo "::notice::v$V is already tagged; nothing to release"; release=false ;;
+                2) ;;
+                *) echo "::error::could not list the tags on origin"; exit 1 ;;
+              esac
               ;;
             *)
               # A dispatch takes the bare version so the release job's concurrency group is canonical.
@@ -80,11 +89,11 @@ jobs:
               ;;
           esac
           [ -n "$V" ] || { echo "::error::no version to release in CHANGELOG.md"; exit 1; }
-          { echo "version=$V"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
+          { echo "version=$V"; echo "release=$release"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"
 
       - name: Release gates
         if: steps.version.outputs.release == 'true'
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-release
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-release
 
       # CI does not run on tags, so the suites are only guaranteed by their checks having passed on
       # this exact commit: every check the main ruleset requires, the Linux Kotlin job among them.
@@ -93,16 +102,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          "$RELEASE_CHECKS" green-ci "$(git rev-parse HEAD)"
+          "$RELEASE_CHECKS" green-ci "${{ steps.version.outputs.sha }}"
 
   release:
     name: Gate, publish to Maven Central & release
     needs: resolve
     if: needs.resolve.outputs.release == 'true'
     concurrency:
-      group: release-v${{ needs.resolve.outputs.version }}
+      # A dry run queues apart, so it never replaces a pending real release.
+      group: release-v${{ needs.resolve.outputs.version }}${{ inputs.dry_run && '-dry-run' || '' }}
       cancel-in-progress: false
-    # Only main reaches the publishing secrets once they live in this environment; a dry run reads none.
+    # Named so the publishing secrets can move into it behind a main-only policy (plus a v* tag rule for a pushed
+    # tag); until they do it adds nothing. A dry run reads no secrets and takes none.
     environment: ${{ inputs.dry_run != true && 'maven-central' || '' }}
     # macOS because `swift test` needs it and the Toolchain builds Apple targets only on a Mac.
     # The green-CI gate can wait 45 minutes, on top of five test suites and an all-target publish.
@@ -119,6 +130,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.resolve.outputs.sha }}
           submodules: true
 
       - name: Resolve version
@@ -216,7 +228,7 @@ jobs:
           cat release-notes.md
 
       - name: Release gates
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-release
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-release@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-release
 
       # ── Set up every runtime ────────────────────────────────────────────
 
@@ -288,7 +300,7 @@ jobs:
       # Portal. A dry run signs with a throwaway key, so it reads no secrets.
       - name: Stage and check the Maven Central publication
         id: maven
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_KEY || '' }}
         with:
@@ -345,7 +357,7 @@ jobs:
       # uploaded (its GitHub Release exists, or repo1 serves it) is skipped, so a re-run is safe.
       - name: Upload to Maven Central
         id: upload
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-publish
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.OSSRH_USERNAME }}
@@ -410,7 +422,7 @@ jobs:
 
       - name: Dry-run verdict
         if: env.DRY_RUN == 'true'
-        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@18896cd49e5b8320440b6f4dc05b791d9c9f088c # kotlin-toolchain-publish
+        uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-publish@cb1d9f0a57913243c9214f6fb5be096cff843ced # kotlin-toolchain-publish
         with:
           phase: verdict
           version: ${{ steps.version.outputs.version }}
