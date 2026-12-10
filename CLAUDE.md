@@ -55,12 +55,12 @@ Plus per-platform: `DictionaryProvider` (loads zstd dicts from resources) and `T
 **Environment prerequisites (these cost real time when missed):**
 - **The Kotlin build is the Kotlin Toolchain**: run `./kotlin` from `kotlin/` (it provisions its own JDK). Apple targets build only on macOS: on Linux `./kotlin build` exits 0 and skips them, so the API check (`abitool`) and the release run on macOS.
 - **Python uses a venv that has `protobuf` + `zstandard`:** `python/.venv/bin/python`. Run tests as `python/.venv/bin/python -m pytest -q`.
-- **Swift tests can't run in a CLI-only macOS env** (they use the Xcode `Testing` module). `swift build` / `swift build --build-tests` still validate compilation; the resilience test deliberately uses XCTest so it compiles everywhere.
+- **Swift tests run on macOS and Linux.** CI runs `swift test` on Linux for pull requests and on macOS in the merge queue and on `main`. `CotXmlParser.swift` imports `FoundationXML` where it exists, since Linux keeps `XMLParser` there.
 
 ```bash
 # Individual platforms
 cd kotlin && ./kotlin test -m takpacket-sdk -p jvm
-cd swift && swift test                            # needs Xcode Testing module
+cd swift && swift test
 cd python && .venv/bin/python -m pytest -q
 cd typescript && npm run build && npm test
 cd csharp && dotnet test
