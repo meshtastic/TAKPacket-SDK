@@ -34,7 +34,7 @@ check_of() {
 # Files no test job reads. The Linux Kotlin job checks the changelog fragments on every run.
 inert='^(docs/|changelog\.d/|\.github/|\.claude/|[^/]+\.md$|LICENSE$|\.gitignore$)'
 gating='^(\.github/workflows/ci\.yml$|\.github/actions/|scripts/ci-scope\.sh$)'
-# Inputs of the cache key in meshtastic/.github's kotlin-toolchain-setup action, which the Kotlin jobs point at kotlin/.
+# Inputs of the cache key in meshtastic/kmp-toolchain's kotlin-toolchain-setup action, which the Kotlin jobs point at kotlin/.
 cache_key='^kotlin/(.*/)?(kotlin|project\.yaml|module\.yaml|[^/]*\.module-template\.yaml|libs\.versions\.toml|plugin\.yaml)$'
 
 all() {
