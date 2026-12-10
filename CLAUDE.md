@@ -53,7 +53,7 @@ Plus per-platform: `DictionaryProvider` (loads zstd dicts from resources) and `T
 - Published to **Maven Central** by the Kotlin Toolchain (`./kotlin publish mavenCentral`): `org.meshtastic:takpacket-sdk:<version>`, which Gradle resolves to the matching target variant. JitPack is retired; its consumers use Central.
 
 **Environment prerequisites (these cost real time when missed):**
-- **The Kotlin build is the Kotlin Toolchain**: run `./kotlin` from `kotlin/` (it provisions its own JDK; there is no Gradle in this repo). Apple targets build only on macOS: on Linux `./kotlin build` exits 0 and skips them, so the API check (`abitool`) and the release run on macOS.
+- **The Kotlin build is the Kotlin Toolchain**: run `./kotlin` from `kotlin/` (it provisions its own JDK). Apple targets build only on macOS: on Linux `./kotlin build` exits 0 and skips them, so the API check (`abitool`) and the release run on macOS.
 - **Python uses a venv that has `protobuf` + `zstandard`:** `python/.venv/bin/python`. Run tests as `python/.venv/bin/python -m pytest -q`.
 - **Swift tests can't run in a CLI-only macOS env** (they use the Xcode `Testing` module). `swift build` / `swift build --build-tests` still validate compilation; the resilience test deliberately uses XCTest so it compiles everywhere.
 
