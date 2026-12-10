@@ -65,7 +65,7 @@ Kotlin lint and the public API check (run from `kotlin/`):
 
 The API check is the `abi` plugin vendored from meshtastic/toolchain-plugins. It reads every target's klib,
 Apple ones included, so it runs on macOS only; on Linux `./kotlin build` skips the Apple targets and the check
-reports their API as removed.
+refuses to compare without their klibs.
 
 ## Regenerating golden files (Kotlin is canonical)
 
