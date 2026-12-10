@@ -8,6 +8,8 @@ One version covers all five bindings, so a release is a single tag and a single 
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-10
+
 ### Changed
 
 - Kotlin: the build moves from Gradle to the Kotlin Toolchain (`./kotlin`). The public API is
@@ -720,7 +722,8 @@ guard are all unchanged.
   missing; once the codec became pure Kotlin those archives no longer exist, so the
   klib API surface is gated on every build.)
 
-[Unreleased]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.9.2...v0.9.3
