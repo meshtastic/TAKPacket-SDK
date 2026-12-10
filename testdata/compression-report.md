@@ -1,5 +1,5 @@
 # TAKPacket-SDK Compression Report
-Generated: 2026-12-06 | Dictionary: non-aircraft 512KB + aircraft 4KB (proto-trained, zstd-19)
+Generated: 2026-12-10 | Dictionary: non-aircraft 512KB + aircraft 4KB (proto-trained, zstd-19)
 
 ## Summary
 | Metric | Value |
