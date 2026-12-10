@@ -17,6 +17,9 @@ test-dependencies@jvm:
   - $libs.junit.jupiter.params
 
 plugins:
+  abi:
+    enabled: true
+    apiDir: ../api
   codegen: enabled
   detekt:
     enabled: true

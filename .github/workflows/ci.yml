@@ -145,10 +145,6 @@ jobs:
         with:
           working-directory: kotlin
 
-      - name: Build every module
-        working-directory: kotlin
-        run: ./kotlin build
-
       - name: Tests (macOS, iOS simulator)
         uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
@@ -156,9 +152,12 @@ jobs:
           title: "macOS: macosArm64, iosSimulatorArm64"
           args: -m takpacket-sdk -p macosArm64 -p iosSimulatorArm64
 
+      # Compiles every target's klib, without the native test links a full build adds, then checks them.
       - name: API check
-        working-directory: kotlin
-        run: ./kotlin run -m abitool -- check "$PWD/build" api takpacket-sdk
+        uses: meshtastic/.github/actions/kotlin-toolchain-abi@cb98a231270047009090fbab2cadc6877ccd7d04 # kotlin-toolchain-abi
+        with:
+          working-directory: kotlin
+          modules: takpacket-sdk
 
   # Pull requests test the package on Linux to keep a macOS runner free; the merge queue and main run it on
   # macOS, where it ships. The job name stays the required check either way.
