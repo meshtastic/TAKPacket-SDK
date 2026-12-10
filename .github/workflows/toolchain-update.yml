@@ -30,4 +30,4 @@ jobs:
         kotlin/kotlin.bat
       title: 'Bump the Kotlin Toolchain to {0}'
       review-notes: |-
-        Before merging, check the Kotlin pin in `kotlin/takpacket-sdk/module.yaml` and the staged wasm artifact ids (`scripts/release-checks.sh wasm-ids <version>`, after `./kotlin publish mavenLocal` in `kotlin/`), and read the [Toolchain release notes](https://github.com/JetBrains/kotlin-toolchain/releases).
+        Before merging, check the Kotlin pin in `kotlin/takpacket-sdk/module.yaml` and the staged wasm artifact ids (meshtastic/.github's `actions/kotlin-toolchain-release/release-checks.sh wasm-ids <version>`, after `./kotlin publish mavenLocal` in `kotlin/`), and read the [Toolchain release notes](https://github.com/JetBrains/kotlin-toolchain/releases).

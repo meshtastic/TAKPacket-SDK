@@ -4,8 +4,8 @@ product:
 
 # Proto types come from the published protobufs KMP artifact and carry wire-runtime and okio with them. kzstd is the
 # pure-Kotlin zstd codec every target uses, so no target needs a JS or native zstd dependency. Those two are plain
-# dependencies (Gradle's `implementation`). kotlin-stdlib is exported because the public API exposes its types
-# (kotlin.time.Instant, Function0/1), as Gradle's `api` stdlib did; keep its catalog version equal to kotlin.version below.
+# dependencies. kotlin-stdlib is exported because the public API exposes its types (kotlin.time.Instant,
+# Function0/1); keep its catalog version equal to kotlin.version below.
 dependencies:
   - $libs.kotlin.stdlib: exported
   - $libs.protobufs
