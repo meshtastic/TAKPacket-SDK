@@ -127,9 +127,11 @@ jobs:
         working-directory: kotlin
         run: ./kotlin run -m abitool -- check "$PWD/build" api takpacket-sdk
 
+  # Pull requests test the package on Linux to keep a macOS runner free; the merge queue and main run it on
+  # macOS, where it ships. The job name stays the required check either way.
   swift:
     name: Swift
-    runs-on: macos-latest
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

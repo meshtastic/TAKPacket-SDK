@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
 
 /// Errors thrown by ``CotXmlParser/parse(_:)``.
 public enum CotXmlParserError: Error {
