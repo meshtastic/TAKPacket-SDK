@@ -53,7 +53,7 @@ Plus per-platform: `DictionaryProvider` (loads zstd dicts from resources) and `T
 - Published to **Maven Central** by the Kotlin Toolchain (`./kotlin publish mavenCentral`): `org.meshtastic:takpacket-sdk:<version>`, which Gradle resolves to the matching target variant.
 
 **Environment prerequisites (these cost real time when missed):**
-- **The Kotlin build is the Kotlin Toolchain**: run `./kotlin` from `kotlin/` (it provisions its own JDK). Apple targets build only on macOS: on Linux `./kotlin build` exits 0 and skips them, so the API check (`abitool`) and the release run on macOS.
+- **The Kotlin build is the Kotlin Toolchain**: run `./kotlin` from `kotlin/` (it provisions its own JDK). Apple targets build only on macOS: on Linux `./kotlin build` exits 0 and skips them, so the API check (`./kotlin check abi`) and the release run on macOS.
 - **Python uses a venv that has `protobuf` + `zstandard`:** `python/.venv/bin/python`. Run tests as `python/.venv/bin/python -m pytest -q`.
 - **Swift tests run on macOS and Linux.** CI runs `swift test` on Linux for pull requests and on macOS in the merge queue and on `main`. `CotXmlParser.swift` imports `FoundationXML` where it exists, since Linux keeps `XMLParser` there.
 

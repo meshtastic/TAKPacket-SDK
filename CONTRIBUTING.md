@@ -59,12 +59,13 @@ Kotlin lint and the public API check (run from `kotlin/`):
 
 ```sh
 ./kotlin check detekt lint -m takpacket-sdk -m codegen                                # ./kotlin do lintFormat fixes ktlint findings
-./kotlin build && ./kotlin run -m abitool -- check "$PWD/build" api takpacket-sdk     # macOS only
-./kotlin build && ./kotlin run -m abitool -- dump "$PWD/build" api takpacket-sdk      # rewrite api/ after an intended change
+./kotlin build && ./kotlin check abi -m takpacket-sdk                                 # macOS only
+./kotlin build && ./kotlin do updateAbi -m takpacket-sdk                              # rewrite api/ after an intended change
 ```
 
-The API check reads every target's klib, Apple ones included, so it runs on macOS only; on Linux
-`./kotlin build` skips the Apple targets and `abitool` refuses to compare without them.
+The API check is the `abi` plugin vendored from meshtastic/toolchain-plugins. It reads every target's klib,
+Apple ones included, so it runs on macOS only; on Linux `./kotlin build` skips the Apple targets and the check
+refuses to compare without their klibs.
 
 ## Regenerating golden files (Kotlin is canonical)
 
