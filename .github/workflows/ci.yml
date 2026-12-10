@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   merge_group:
+  # prepare-release.yml dispatches this on release/next, whose pull request starts no workflows.
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
