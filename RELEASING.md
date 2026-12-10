@@ -35,7 +35,7 @@ workflows, so `prepare-release.yml` dispatches `ci.yml` on `release/next` itself
 ## What the workflow checks, in order
 
 Each gate is a command of `release-checks.sh` from the
-[`kotlin-toolchain-release`](https://github.com/meshtastic/.github/tree/master/actions/kotlin-toolchain-release)
+[`kotlin-toolchain-release`](https://github.com/meshtastic/kmp-toolchain/tree/main/actions/kotlin-toolchain-release)
 action, which a maintainer can also run from a shell.
 
 1. The commit is on `main` (skipped for a dry run).

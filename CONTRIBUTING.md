@@ -63,7 +63,7 @@ Kotlin lint and the public API check (run from `kotlin/`):
 ./kotlin build && ./kotlin do updateAbi -m takpacket-sdk                              # rewrite api/ after an intended change
 ```
 
-The API check is the `abi` plugin vendored from meshtastic/toolchain-plugins. It reads every target's klib,
+The API check is the `abi` plugin vendored from meshtastic/kmp-toolchain. It reads every target's klib,
 Apple ones included, so it runs on macOS only; on Linux `./kotlin build` skips the Apple targets and the check
 refuses to compare without their klibs.
 
