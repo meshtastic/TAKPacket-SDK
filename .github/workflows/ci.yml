@@ -9,8 +9,9 @@ on:
   # prepare-release.yml dispatches this on release/next, whose pull request starts no workflows.
   workflow_dispatch:
 
+# A push to main is never canceled: it may be the one run that saves a new cache key.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -21,6 +22,34 @@ env:
   KOTLIN_CLI_NO_WELCOME_BANNER: 1
 
 jobs:
+  # Decides which per-language jobs run; scripts/ci-scope.sh has the rules. The merge queue always runs them all, and
+  # a failed scope job runs them rather than skip them.
+  scope:
+    name: CI scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      kotlin: ${{ steps.scope.outputs.kotlin }}
+      swift: ${{ steps.scope.outputs.swift }}
+      python: ${{ steps.scope.outputs.python }}
+      typescript: ${{ steps.scope.outputs.typescript }}
+      csharp: ${{ steps.scope.outputs.csharp }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Decide
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$BASE" ]; then git fetch --quiet --depth=1 origin "$BASE" || true; fi
+          scripts/ci-scope.sh "$EVENT" "$GITHUB_REF" "$BASE" >> "$GITHUB_OUTPUT"
+
   # Lint, the JVM/Wasm/linuxX64 tests that execute on Linux, and Kover. The Linux build
   # skips every Apple target, so the full build and the API check run on macOS below.
   kotlin-linux:
@@ -105,6 +134,8 @@ jobs:
   # release.yml requires it green on the commit it releases.
   kotlin:
     name: Kotlin
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || needs.scope.outputs.kotlin != 'false') }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -133,6 +164,8 @@ jobs:
   # macOS, where it ships. The job name stays the required check either way.
   swift:
     name: Swift
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || needs.scope.outputs.swift != 'false') }}
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -144,6 +177,8 @@ jobs:
 
   python:
     name: Python
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || needs.scope.outputs.python != 'false') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -160,6 +195,8 @@ jobs:
 
   typescript:
     name: TypeScript
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || needs.scope.outputs.typescript != 'false') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -177,6 +214,8 @@ jobs:
 
   csharp:
     name: C#
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || needs.scope.outputs.csharp != 'false') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
