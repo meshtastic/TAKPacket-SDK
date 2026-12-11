@@ -325,7 +325,7 @@ Recommendation:
 
 ## 7. Resilience invariant, restated
 
-The CLAUDE.md invariant says every *packet* must decode from its own bytes plus the static dictionary. For multi-frame messages it becomes:
+The AGENTS.md invariant says every *packet* must decode from its own bytes plus the static dictionary. For multi-frame messages it becomes:
 
 > Every **message** (a single frame, or any K fragments of one fragment set) decodes from its own frames plus the static dictionary. There is no state shared between messages. Losing frames affects only the message they belong to.
 

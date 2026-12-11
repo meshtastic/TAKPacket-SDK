@@ -2,7 +2,7 @@
 
 Thanks for helping improve the SDK. This guide covers building, testing, documenting, and
 releasing across the five language bindings. For a deep architectural reference (and the rules an
-AI coding agent should follow), see [`CLAUDE.md`](CLAUDE.md); this document is its human-facing
+AI coding agent should follow), see [`AGENTS.md`](AGENTS.md); this document is its human-facing
 companion and does not duplicate it wholesale.
 
 ## What this repo is
