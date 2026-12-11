@@ -22,7 +22,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: meshtastic/kmp-toolchain/.github/workflows/toolchain-plugins-update.yml@e5ce25edc9420159673b72b1eb754615dda74501
+    uses: meshtastic/kmp-toolchain/.github/workflows/toolchain-plugins-update.yml@8213335051dd8b8fe6ca86bcf08de139cd37b13f
+    secrets:
+      TOKEN: ${{ secrets.TOOLCHAIN_UPDATE_TOKEN }}
     with:
       working-directory: kotlin
       add-paths: |
