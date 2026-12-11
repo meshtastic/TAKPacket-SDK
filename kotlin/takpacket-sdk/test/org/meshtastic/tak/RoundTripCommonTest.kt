@@ -45,7 +45,7 @@ class RoundTripCommonTest {
         assertEquals(expected.altitude, actual.altitude, "altitude mismatch ($ctx)")
         assertEquals(expected.uid, actual.uid, "uid mismatch ($ctx)")
         // marti gates TAKTALK voice routing — a regression here silently breaks
-        // directed voice/text end-to-end (see CLAUDE.md + jvm RoundTripTest).
+        // directed voice/text end-to-end (see AGENTS.md + jvm RoundTripTest).
         assertEquals(expected.marti, actual.marti, "marti mismatch ($ctx)")
         // The passive-sensor annotation crosses the wire losslessly.
         assertEquals(expected.detection, actual.detection, "detection mismatch ($ctx)")
