@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: meshtastic/kmp-toolchain/.github/workflows/prepare-release.yml@8213335051dd8b8fe6ca86bcf08de139cd37b13f # main
+    uses: meshtastic/kmp-toolchain/.github/workflows/prepare-release.yml@b9a68b8ba8bab7ca404c342abb994522e65124fd # main
     with:
       version: ${{ inputs.version }}
       set-version: scripts/bump-version.sh "$V"

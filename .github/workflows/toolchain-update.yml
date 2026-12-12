@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: meshtastic/kmp-toolchain/.github/workflows/toolchain-update.yml@8213335051dd8b8fe6ca86bcf08de139cd37b13f
+    uses: meshtastic/kmp-toolchain/.github/workflows/toolchain-update.yml@b9a68b8ba8bab7ca404c342abb994522e65124fd
     secrets:
       TOKEN: ${{ secrets.TOOLCHAIN_UPDATE_TOKEN }}
     with:
