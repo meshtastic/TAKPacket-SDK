@@ -66,10 +66,10 @@ jobs:
         run: yq -i '.settings.publishing.version = strenv(V)' takpacket-sdk/module.yaml
 
       - name: Release gates
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-release@8213335051dd8b8fe6ca86bcf08de139cd37b13f # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-release@b9a68b8ba8bab7ca404c342abb994522e65124fd # main
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@8213335051dd8b8fe6ca86bcf08de139cd37b13f # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@b9a68b8ba8bab7ca404c342abb994522e65124fd # main
         with:
           working-directory: kotlin
           save: false
