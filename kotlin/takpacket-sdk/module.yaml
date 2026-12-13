@@ -43,7 +43,7 @@ settings:
     enabled: true
     group: org.meshtastic
     artifactId: takpacket-sdk
-    version: 0.11.2
+    version: 0.11.3
     signArtifacts: true
     publishSources: true
     mavenCentral:
