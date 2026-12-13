@@ -52,7 +52,7 @@ action, which a maintainer can also run from a shell.
 7. The staged wasm artifacts are `takpacket-sdk-wasm-js` and `takpacket-sdk-wasm-wasi`
    (`wasm-ids`). Toolchains before 0.15.0 stage `-wasmjs` and `-wasmwasi`,
    which the gate refuses.
-8. The Central bundle (`./kotlin task :takpacket-sdk:prepareMavenCentralBundle`) holds exactly
+8. The Central bundle (`./kotlin package --format=maven-central-bundle -m takpacket-sdk`) holds exactly
    the staged files, byte for byte apart from signatures and checksums (`bundle`), so the
    attested files are the uploaded ones.
 9. Every package for the Release builds.
