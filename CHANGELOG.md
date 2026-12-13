@@ -8,6 +8,13 @@ One version covers all five bindings, so a release is a single tag and a single 
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-13
+
+### Changed
+
+- A release notifies klibs.io, so each new version is listed there without waiting for its
+  Maven Central scan.
+
 ## [0.11.2] - 2026-12-10
 
 ### Changed
@@ -729,7 +736,8 @@ guard are all unchanged.
   missing; once the codec became pure Kotlin those archives no longer exist, so the
   klib API surface is gated on every build.)
 
-[Unreleased]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.2...HEAD
+[Unreleased]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.3...HEAD
+[0.11.3]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.2...v0.11.3
 [0.11.2]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.10.0...v0.11.0
