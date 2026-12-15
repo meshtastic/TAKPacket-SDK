@@ -25,6 +25,7 @@ plugins:
     enabled: true
     configFile: detekt/detekt.yml
     buildUponDefaultConfig: true
+  kover: enabled
   lint: enabled
 
 settings:
