@@ -88,43 +88,30 @@ jobs:
           title: "Linux: JVM, Wasm, linuxX64"
           args: -m takpacket-sdk -p jvm -p wasmJs -p linuxX64
 
-      # The agent is enabled only for this step, through yq on a copy in the runner's checkout; the committed
-      # module.yaml carries no Kover line, so a local `./kotlin test` runs without it.
+      # Kover instruments JVM bytecode only, and --jvm-args reaches only the JVM tests.
       - name: Kover agent
         working-directory: kotlin
-        env:
-          KOVER_DIR: ${{ runner.temp }}/kover
         run: |
-          mkdir -p "$KOVER_DIR"
-          curl -fsSL --retry 5 --retry-delay 10 -o "$KOVER_DIR/kover-jvm-agent-0.9.11.jar" \
-            https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kover-jvm-agent/0.9.11/kover-jvm-agent-0.9.11.jar
-          curl -fsSL --retry 5 --retry-delay 10 -o "$KOVER_DIR/kover-cli-0.9.11.jar" \
-            https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kover-cli/0.9.11/kover-cli-0.9.11.jar
-          echo "f1f861d50ccffd207ad6b4472da038d27961a396c5674ba7f850c01a15287bc0  $KOVER_DIR/kover-jvm-agent-0.9.11.jar" | sha256sum -c -
-          echo "6889035c98fd91484f0d37e799d73a58322a64bdcba446a2cc3a6cdaf7ff6d56  $KOVER_DIR/kover-cli-0.9.11.jar" | sha256sum -c -
-          printf 'report.file=%s/takpacket-sdk.ic\n' "$KOVER_DIR" > "$KOVER_DIR/agent.args"
-          KOVER_DIR="$KOVER_DIR" yq -i '.settings.jvm.test.freeJvmArgs = ["-javaagent:" + strenv(KOVER_DIR) + "/kover-jvm-agent-0.9.11.jar=file:" + strenv(KOVER_DIR) + "/agent.args"]' takpacket-sdk/module.yaml
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do koverAgent -m takpacket-sdk
 
       - name: Tests (JVM with Kover)
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
         with:
           working-directory: kotlin
           title: "Linux: JVM with Kover"
-          args: -m takpacket-sdk -p jvm
+          args: -m takpacket-sdk -p jvm --jvm-args="$(cat build/kover/takpacket-sdk.jvm-args)"
 
       - name: Coverage report (Kover XML)
         working-directory: kotlin
-        env:
-          KOVER_DIR: ${{ runner.temp }}/kover
         run: |
-          java -jar "$KOVER_DIR/kover-cli-0.9.11.jar" report "$KOVER_DIR/takpacket-sdk.ic" \
-            --classfiles build/artifacts/CompiledJvmArtifact/takpacket-sdkjvm/kotlin-output --src takpacket-sdk/src \
-            --xml "$KOVER_DIR/report.xml"
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do koverReport -m takpacket-sdk
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          files: ${{ runner.temp }}/kover/report.xml
+          files: kotlin/build/kover/takpacket-sdk.xml
           disable_search: true
           fail_ci_if_error: false
           token: ${{ secrets.CODECOV_TOKEN }}
