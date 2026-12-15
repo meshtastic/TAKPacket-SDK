@@ -52,25 +52,25 @@ public object CotMeshSanitizer {
         ).map { Regex(it) }
 
     // Strip any attribute whose value is the literal placeholder "???".
-    private val UNKNOWN_ATTR = Regex("\\s+\\w+\\s*=\\s*\"\\?{3}\"")
+    private val UNKNOWN_ATTR = Regex("""\s+\w+\s*=\s*"\?{3}"""")
 
     // Display-only attributes the SDK doesn't carry. Empty callsign/phone only
     // (a populated callsign — e.g. <contact>, <dest> — is preserved).
     private val STRIP_ATTRS =
         listOf(
-            "\\s+routetype\\s*=\\s*\"[^\"]*\"",
-            "\\s+order\\s*=\\s*\"[^\"]*\"",
-            "\\s+color\\s*=\\s*\"[^\"]*\"",
-            "\\s+access\\s*=\\s*\"[^\"]*\"",
-            "\\s+callsign\\s*=\\s*\"\"",
-            "\\s+phone\\s*=\\s*\"\"",
+            """\s+routetype\s*=\s*"[^"]*"""",
+            """\s+order\s*=\s*"[^"]*"""",
+            """\s+color\s*=\s*"[^"]*"""",
+            """\s+access\s*=\s*"[^"]*"""",
+            """\s+callsign\s*=\s*""""",
+            """\s+phone\s*=\s*""""",
         ).map { Regex(it) }
 
     // Route-waypoint / shape-vertex <link> elements carry full 36-char UUIDs
     // (~40 wire bytes each) the receiver re-derives. Strip uid ONLY from <link>
     // elements that have a point= attribute, never from other elements.
-    private val ROUTE_LINK = Regex("<link\\s[^>]*\\bpoint=\"[^\"]*\"[^>]*/>")
-    private val LINK_UID = Regex("\\s+uid=\"[^\"]*\"")
+    private val ROUTE_LINK = Regex("""<link\s[^>]*\bpoint="[^"]*"[^>]*/>""")
+    private val LINK_UID = Regex("""\s+uid="[^"]*"""")
 
     private val XML_DECL = Regex("<\\?xml[^>]*\\?>")
     private val INTER_TAG_WS = Regex(">\\s+<")

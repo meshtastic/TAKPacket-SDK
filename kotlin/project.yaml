@@ -2,6 +2,7 @@ modules:
   - plugins/abi
   - plugins/codegen
   - plugins/detekt
+  - plugins/dokka
   - plugins/kover
   - plugins/lint
   - takpacket-sdk
@@ -10,5 +11,6 @@ plugins:
   - ./plugins/abi
   - ./plugins/codegen
   - ./plugins/detekt
+  - ./plugins/dokka
   - ./plugins/kover
   - ./plugins/lint

@@ -25,6 +25,11 @@ plugins:
     enabled: true
     configFile: detekt/detekt.yml
     buildUponDefaultConfig: true
+  dokka:
+    enabled: true
+    includes: [../module.md]
+    moduleName: TAKPacket-SDK
+    sourceUrl: https://github.com/meshtastic/TAKPacket-SDK/blob/main/kotlin/takpacket-sdk/src
   kover: enabled
   lint: enabled
 

@@ -126,7 +126,7 @@ Built with the Kotlin Toolchain: `./kotlin` provisions its own JDK, and Apple ta
 
 ```sh
 ./kotlin test -m takpacket-sdk -p jvm       # JVM unit tests (name the platforms; js and wasmWasi have no test task)
-../scripts/dokka-kotlin.sh build/dokka/html  # API docs
+./kotlin do dokka -m takpacket-sdk          # API docs → build/dokka/takpacket-sdk
 KOTLIN_CLI_JAVA_OPTIONS=-Dmaven.repo.local=/tmp/tak-m2 ./kotlin publish mavenLocal   # stage org.meshtastic:takpacket-sdk:<version> (unsigned)
 ```
 

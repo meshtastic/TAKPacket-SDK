@@ -94,7 +94,11 @@ class FragmentGoldenTest {
     @EnabledIfEnvironmentVariable(named = "REGENERATE_FRAGMENT_GOLDENS", matches = "1")
     fun `generate fragment goldens`() {
         fragmentDir.mkdirs()
-        val manifest = StringBuilder("{\n  \"maxFrameBytes\": ${TakFragment.DEFAULT_MAX_FRAME_BYTES},\n  \"cases\": [\n")
+        val manifest =
+            StringBuilder()
+                .appendLine("{")
+                .appendLine("""  "maxFrameBytes": ${TakFragment.DEFAULT_MAX_FRAME_BYTES},""")
+                .appendLine("""  "cases": [""")
         val all = cases()
         all.forEachIndexed { i, case ->
             val frames = fragmenter(case).split(case.inner, case.protobufSize, case.msgId)!!
@@ -111,8 +115,8 @@ class FragmentGoldenTest {
             }
             File(fragmentDir, "${case.name}.frames").writeBytes(out.toByteArray())
             manifest.append(
-                "    {\"name\": \"${case.name}\", \"msgId\": ${case.msgId.toUInt()}, \"protobufSize\": ${case.protobufSize}, " +
-                    "\"innerSize\": ${case.inner.size}, \"k\": $k, \"repair\": ${frames.size - k}, \"frames\": ${frames.size}}" +
+                """    {"name": "${case.name}", "msgId": ${case.msgId.toUInt()}, "protobufSize": ${case.protobufSize}, """ +
+                    """"innerSize": ${case.inner.size}, "k": $k, "repair": ${frames.size - k}, "frames": ${frames.size}}""" +
                     (if (i < all.size - 1) ",\n" else "\n"),
             )
         }
@@ -123,10 +127,10 @@ class FragmentGoldenTest {
     @Test
     fun `committed fragment goldens match the fragmenter`() {
         val manifest = File(fragmentDir, "manifest.json").readText()
-        val maxFrame = Regex("\"maxFrameBytes\": (\\d+)").find(manifest)!!.groupValues[1].toInt()
+        val maxFrame = Regex(""""maxFrameBytes": (\d+)""").find(manifest)!!.groupValues[1].toInt()
         val entry =
             Regex(
-                "\"name\": \"(\\w+)\", \"msgId\": (\\d+), \"protobufSize\": (\\d+), .*?\"repair\": (\\d+), \"frames\": (\\d+)",
+                """"name": "(\w+)", "msgId": (\d+), "protobufSize": (\d+), .*?"repair": (\d+), "frames": (\d+)""",
             )
         val entries = entry.findAll(manifest).toList()
         assertEquals(6, entries.size, "manifest cases")
