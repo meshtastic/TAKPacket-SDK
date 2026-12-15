@@ -59,10 +59,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the changelog tooling
-        uses: meshtastic/kmp-toolchain/actions/changelog@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        uses: meshtastic/kmp-toolchain/actions/changelog@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
           working-directory: kotlin
 
@@ -82,7 +82,7 @@ jobs:
 
       # No js or wasmWasi test task exists in the Toolchain, so those two targets are compiled but not run.
       - name: Tests (JVM, Wasm, linuxX64)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
           working-directory: kotlin
           title: "Linux: JVM, Wasm, linuxX64"
@@ -96,7 +96,7 @@ jobs:
           ./kotlin do koverAgent -m takpacket-sdk
 
       - name: Tests (JVM with Kover)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
           working-directory: kotlin
           title: "Linux: JVM with Kover"
@@ -128,12 +128,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
           working-directory: kotlin
 
       - name: Tests (macOS, iOS simulator)
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
           working-directory: kotlin
           title: "macOS: macosArm64, iosSimulatorArm64"
@@ -141,7 +141,7 @@ jobs:
 
       # Compiles every target's klib, without the native test links a full build adds, then checks them.
       - name: API check
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-abi@e7f85268fe235f37e477adfbb89daf292af6b7ba # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-abi@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
           working-directory: kotlin
           modules: takpacket-sdk
