@@ -1,15 +1,18 @@
 package org.meshtastic.tak
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
 
+private const val REGENERATE = "REGENERATE_SANITIZER_GOLDENS"
+
 /**
- * Canonical tests for [CotMeshSanitizer]. Kotlin is the source of truth: this
- * generates the shared golden `.out.xml` outputs under `testdata/sanitizer`,
- * which the Swift / Python / TypeScript / C# suites assert against byte-for-byte
- * to lock cross-binding parity.
+ * Canonical tests for [CotMeshSanitizer]. The shared golden `.out.xml` outputs under
+ * `testdata/sanitizer`, which the Swift / Python / TypeScript / C# suites also assert
+ * against byte-for-byte, are checked every run and rewritten from Kotlin with
+ * `REGENERATE_SANITIZER_GOLDENS=1 ./kotlin test -m takpacket-sdk -p jvm --include-classes org.meshtastic.tak.CotMeshSanitizerTest`.
  */
 class CotMeshSanitizerTest {
     private val dir = File("../../testdata/sanitizer")
@@ -18,7 +21,7 @@ class CotMeshSanitizerTest {
     fun `strip preserves TAK-Talk voice + marti and removes non-essentials`() {
         val input = File(dir, "strip.in.xml").readText()
         val out = CotMeshSanitizer.stripNonEssentialForMesh(input)
-        File(dir, "strip.out.xml").writeText(out) // golden (Kotlin canonical)
+        matchGolden("strip.out.xml", out)
 
         // TAK-Talk essentials MUST survive (the regression that motivated this).
         assertTrue(out.contains("<voice/>"), "voice PTT marker must survive")
@@ -66,11 +69,43 @@ class CotMeshSanitizerTest {
     fun `normalize drops xml declaration and collapses inter-tag whitespace`() {
         val input = File(dir, "normalize.in.xml").readText()
         val out = CotMeshSanitizer.normalizeCotXml(input)
-        File(dir, "normalize.out.xml").writeText(out) // golden (Kotlin canonical)
+        matchGolden("normalize.out.xml", out)
 
         assertFalse(out.contains("<?xml"), "xml declaration must be dropped")
         assertFalse(Regex(">\\s+<").containsMatchIn(out), "inter-tag whitespace must be collapsed")
         assertTrue(out.contains("<text>Hello world from ASPEN</text>"), "text-node whitespace preserved")
         assertTrue(out.startsWith("<event"), "must start at <event>")
+    }
+
+    @Test
+    fun `link uid is stripped only where point is a whole attribute name`() {
+        val input = """<detail><link uid="A" point="1,2"/><link uid="B" waypoint="3,4"/><dest uid="C" point="5,6"/></detail>"""
+        assertEquals(
+            """<detail><link point="1,2"/><link uid="B" waypoint="3,4"/><dest uid="C" point="5,6"/></detail>""",
+            CotMeshSanitizer.stripNonEssentialForMesh(input),
+        )
+    }
+
+    @Test
+    fun `display attributes strip whole with any spacing, and populated callsign and phone stay`() {
+        val input =
+            """<link routetype = "On Road" order ="A" color= "-1" access  =  "Undefined" callsign = "" phone =""/>""" +
+                """<contact callsign="ASPEN" phone="555-0100"/>"""
+        assertEquals(
+            """<link/><contact callsign="ASPEN" phone="555-0100"/>""",
+            CotMeshSanitizer.stripNonEssentialForMesh(input),
+        )
+    }
+
+    private fun matchGolden(
+        name: String,
+        out: String,
+    ) {
+        val golden = File(dir, name)
+        if (System.getenv(REGENERATE) == "1") {
+            golden.writeText(out)
+        } else {
+            assertEquals(golden.readText(), out, "$name differs; regenerate with $REGENERATE=1 if the change is intended")
+        }
     }
 }

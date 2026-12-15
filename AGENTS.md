@@ -19,6 +19,7 @@ testdata/
   golden/            51 .bin compressed wire payloads (Kotlin-generated)
   protobuf/          51 .pb intermediate protobuf bytes (Kotlin-generated)
   fragment/          golden fragment sets: <case>.inner + <case>.frames + manifest.json (Kotlin-generated, FragmentGoldenTest; verified every run, regenerate with REGENERATE_FRAGMENT_GOLDENS=1)
+  sanitizer/         CotMeshSanitizer input/output pairs (outputs Kotlin-generated, CotMeshSanitizerTest; verified every run, regenerate with REGENERATE_SANITIZER_GOLDENS=1)
   malformed/         malformed input test files
   compression-report.md   Auto-generated size report
 kotlin/              Canonical implementation (Kotlin Toolchain project; full KMP: jvm + js + wasmJs + wasmWasi + 9 native — consumes published org.meshtastic:protobufs)
