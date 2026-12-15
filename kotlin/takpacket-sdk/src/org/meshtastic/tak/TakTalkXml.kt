@@ -62,7 +62,7 @@ internal object TakTalkXml {
             uid
         } else {
             val routed = prefix + uid.ifEmpty { randomUuid() }
-            trace { "CotXmlBuilder: uid \"$uid\" lacks the TAKTALK routing prefix, sent as \"$routed\"" }
+            trace { """CotXmlBuilder: uid "$uid" lacks the TAKTALK routing prefix, sent as "$routed"""" }
             routed
         }
     }

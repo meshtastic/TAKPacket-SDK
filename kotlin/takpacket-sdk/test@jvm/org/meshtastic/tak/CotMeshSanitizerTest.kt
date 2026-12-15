@@ -33,9 +33,9 @@ class CotMeshSanitizerTest {
         // The detection annotation survives whole: none of its names is one the strip rules match.
         assertTrue(
             out.contains(
-                "<__detection kind=\"uas\" sources=\"remote_id rf\" confidence=\"87\" state=\"active\" " +
-                    "trend=\"closing\" count=\"2\" sensorAnchored=\"true\" cep=\"12\" rssi=\"-71\" " +
-                    "uasId=\"ZZZZ8TEST0001\" uasIdType=\"serial_number\" uasStatus=\"airborne\"/>",
+                """<__detection kind="uas" sources="remote_id rf" confidence="87" state="active" """ +
+                    """trend="closing" count="2" sensorAnchored="true" cep="12" rssi="-71" """ +
+                    """uasId="ZZZZ8TEST0001" uasIdType="serial_number" uasStatus="airborne"/>""",
             ),
             "detection annotation must survive unchanged",
         )

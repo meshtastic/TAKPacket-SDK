@@ -114,7 +114,7 @@ Each binding generates browsable API docs from its in-source doc comments; the
 [GitHub Pages site](https://meshtastic.github.io/TAKPacket-SDK/).
 
 ```sh
-scripts/dokka-kotlin.sh kotlin/build/dokka/html          # Dokka CLI → kotlin/build/dokka/html
+(cd kotlin && ./kotlin do dokka -m takpacket-sdk)         # Dokka → kotlin/build/dokka/takpacket-sdk
 cd swift && swift package generate-documentation \         # DocC (macOS)
   --target MeshtasticTAK --transform-for-static-hosting \
   --hosting-base-path TAKPacket-SDK/swift --output-path ../site/swift

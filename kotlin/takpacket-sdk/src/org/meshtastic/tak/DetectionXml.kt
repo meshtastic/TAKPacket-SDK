@@ -60,7 +60,7 @@ internal object DetectionXml {
     // binding accepts exactly the same strings. The fraction is its own group so that no digit
     // run can be split between two quantifiers, which would make a failed match backtrack in
     // time quadratic in its length.
-    private val DECIMAL = Regex("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?")
+    private val DECIMAL = Regex("""[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?""")
     private val SPACES = Regex("\\s+")
 
     private val KINDS = tokenTable(DetectionData.Kind.entries)

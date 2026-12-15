@@ -439,7 +439,7 @@ public class CotXmlBuilder {
                         val senderCs =
                             payload.toCallsign?.ifEmpty { null }
                                 ?: packet.callsign.ifEmpty { "UNKNOWN" }
-                        sb.append("    <__chat parent=\"RootContactGroup\" groupOwner=\"false\"")
+                        sb.append("""    <__chat parent="RootContactGroup" groupOwner="false"""")
                         sb.append(""" messageId="${esc(msgId)}" chatroom="${esc(chatroom)}"""")
                         sb.append(""" id="${esc(chatroom)}" senderCallsign="${esc(senderCs)}">""")
                         sb.append("\n")
@@ -785,13 +785,13 @@ public class CotXmlBuilder {
                     sb.append("    <remarks/>\n")
                 }
                 sb.append("    <__routeinfo><__navcues/></__routeinfo>\n")
-                sb.append("    <strokeColor value=\"-1\"/>\n")
-                sb.append("    <strokeWeight value=\"${if (payload.strokeWeightX10 > 0) payload.strokeWeightX10 / 10.0 else 3.0}\"/>\n")
-                sb.append("    <strokeStyle value=\"solid\"/>\n")
+                sb.appendLine("""    <strokeColor value="-1"/>""")
+                sb.appendLine("""    <strokeWeight value="${if (payload.strokeWeightX10 > 0) payload.strokeWeightX10 / 10.0 else 3.0}"/>""")
+                sb.appendLine("""    <strokeStyle value="solid"/>""")
                 // ATAK expects <contact> AFTER __routeinfo, with NO endpoint
-                sb.append("    <contact callsign=\"${esc(packet.callsign)}\"/>\n")
-                sb.append("    <labels_on value=\"false\"/>\n")
-                sb.append("    <color value=\"-1\"/>\n")
+                sb.appendLine("""    <contact callsign="${esc(packet.callsign)}"/>""")
+                sb.appendLine("""    <labels_on value="false"/>""")
+                sb.appendLine("""    <color value="-1"/>""")
             }
 
             is TakPacketV2Data.Payload.CasevacReport -> {

@@ -17,7 +17,7 @@ on:
       - "kotlin/**/*.kt"
       - "kotlin/module.md"
       - "kotlin/*/module.yaml"
-      - "scripts/dokka-kotlin.sh"
+      - "kotlin/plugins/dokka/**"
       - "swift/Sources/**"
       - "Package.swift"
       - "swift/Package.swift"
@@ -54,17 +54,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
-          distribution: temurin
-          java-version: 25
-      # The Dokka 2.3.0 CLI and its plugin jars are fetched and checksum-pinned by the script.
+          working-directory: kotlin
+          konan: false
+          save: false
       - name: Build Dokka HTML
-        run: scripts/dokka-kotlin.sh kotlin/build/dokka/html
+        working-directory: kotlin
+        run: ./kotlin do dokka -m takpacket-sdk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs-kotlin
-          path: kotlin/build/dokka/html
+          path: kotlin/build/dokka/takpacket-sdk
 
   swift:
     name: Swift (DocC)

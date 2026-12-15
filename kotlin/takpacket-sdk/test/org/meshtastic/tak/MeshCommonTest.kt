@@ -41,30 +41,30 @@ class MeshCommonTest {
         remarks: String = "",
     ): String {
         val links = walk(vertices, seed = vertices).joinToString("") { "<link point=\"$it\"/>" }
-        return "<event version=\"2.0\" uid=\"shape-$vertices\" type=\"u-d-f-m\" " +
-            "time=\"2026-03-15T14:22:10Z\" start=\"2026-03-15T14:22:10Z\" stale=\"2026-03-16T14:22:10Z\" how=\"h-e\">" +
-            "<point lat=\"33.12740\" lon=\"-107.24880\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/>" +
-            "<detail>$links<contact callsign=\"Freehand $vertices\"/><remarks>$remarks</remarks></detail></event>"
+        return """<event version="2.0" uid="shape-$vertices" type="u-d-f-m" """ +
+            """time="2026-03-15T14:22:10Z" start="2026-03-15T14:22:10Z" stale="2026-03-16T14:22:10Z" how="h-e">""" +
+            """<point lat="33.12740" lon="-107.24880" hae="9999999.0" ce="9999999.0" le="9999999.0"/>""" +
+            """<detail>$links<contact callsign="Freehand $vertices"/><remarks>$remarks</remarks></detail></event>"""
     }
 
     private fun routeXml(links: Int): String {
         val points =
             walk(links, seed = 1000 + links)
                 .mapIndexed { i, p ->
-                    "<link uid=\"wp-$i\" type=\"b-m-p-w\" callsign=\"CP${i + 1}\" point=\"$p\"/>"
+                    """<link uid="wp-$i" type="b-m-p-w" callsign="CP${i + 1}" point="$p"/>"""
                 }.joinToString("")
-        return "<event version=\"2.0\" uid=\"route-$links\" type=\"b-m-r\" " +
-            "time=\"2026-03-15T14:22:10Z\" start=\"2026-03-15T14:22:10Z\" stale=\"2026-03-16T14:22:10Z\" how=\"h-e\">" +
-            "<point lat=\"33.12040\" lon=\"-107.24480\" hae=\"9999999.0\" ce=\"9999999.0\" le=\"9999999.0\"/>" +
-            "<detail><__routeinfo/><link_attr method=\"Driving\" direction=\"Infil\" prefix=\"CP\" stroke=\"3\"/>" +
-            "$points<contact callsign=\"Route $links\"/></detail></event>"
+        return """<event version="2.0" uid="route-$links" type="b-m-r" """ +
+            """time="2026-03-15T14:22:10Z" start="2026-03-15T14:22:10Z" stale="2026-03-16T14:22:10Z" how="h-e">""" +
+            """<point lat="33.12040" lon="-107.24480" hae="9999999.0" ce="9999999.0" le="9999999.0"/>""" +
+            """<detail><__routeinfo/><link_attr method="Driving" direction="Infil" prefix="CP" stroke="3"/>""" +
+            """$points<contact callsign="Route $links"/></detail></event>"""
     }
 
     private val pliXml =
-        "<event version=\"2.0\" uid=\"ANDROID-0000000000000001\" type=\"a-f-G-U-C\" " +
-            "time=\"2026-03-15T14:22:10Z\" start=\"2026-03-15T14:22:10Z\" stale=\"2026-03-15T14:28:10Z\" how=\"m-g\">" +
-            "<point lat=\"33.1274\" lon=\"-107.2488\" hae=\"1294.0\" ce=\"9.9\" le=\"9999999.0\"/>" +
-            "<detail><contact callsign=\"ALPHA-1\"/><__group name=\"Cyan\" role=\"Team Member\"/></detail></event>"
+        """<event version="2.0" uid="ANDROID-0000000000000001" type="a-f-G-U-C" """ +
+            """time="2026-03-15T14:22:10Z" start="2026-03-15T14:22:10Z" stale="2026-03-15T14:28:10Z" how="m-g">""" +
+            """<point lat="33.1274" lon="-107.2488" hae="1294.0" ce="9.9" le="9999999.0"/>""" +
+            """<detail><contact callsign="ALPHA-1"/><__group name="Cyan" role="Team Member"/></detail></event>"""
 
     private fun shape(p: TakPacketV2Data) = p.payload as TakPacketV2Data.Payload.DrawnShape
 
