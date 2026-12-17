@@ -1,1 +1,0 @@
-- The Kotlin artifact depends on kzstd 0.3.1.
