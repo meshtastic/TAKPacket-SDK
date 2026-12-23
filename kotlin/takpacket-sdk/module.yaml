@@ -31,7 +31,9 @@ plugins:
     moduleName: TAKPacket-SDK
     sourceUrl: https://github.com/meshtastic/TAKPacket-SDK/blob/main/kotlin/takpacket-sdk/src
   kover: enabled
-  lint: enabled
+  lint:
+    enabled: true
+    ktrs: true
 
 settings:
   kotlin:

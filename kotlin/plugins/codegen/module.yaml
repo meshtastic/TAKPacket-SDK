@@ -1,4 +1,6 @@
 product: jvm/amper-plugin
 
 plugins:
-  lint: enabled
+  lint:
+    enabled: true
+    ktrs: true
