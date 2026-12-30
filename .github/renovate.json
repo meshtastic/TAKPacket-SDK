@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Extends the org-wide policy for published KMP libraries (automerge baseline, 3-day soak, kotlin-toolchain and first-party holds — see meshtastic/.github:kmp-library.json for rationale). Local rules below cover what is specific to this repo: the protobufs git submodule and the typedoc-imposed typescript ceiling. The preset reads Kotlin from each module.yaml (settings.kotlin.version) and holds it with the catalog's kotlin and abi-tools in the kotlin-toolchain group.",
-  "extends": ["local>meshtastic/.github:kmp-library"],
+  "description": "Extends the org-wide policy for published KMP libraries (automerge baseline, 3-day soak, kotlin-toolchain and first-party holds — see meshtastic/kmp-toolchain:kmp-library.json for rationale). Local rules below cover what is specific to this repo: the protobufs git submodule and the typedoc-imposed typescript ceiling. The preset reads Kotlin from each module.yaml (settings.kotlin.version) and holds it with the catalog's kotlin and abi-tools in the kotlin-toolchain group.",
+  "extends": ["local>meshtastic/kmp-toolchain:kmp-library"],
   "git-submodules": {
     "enabled": true
   },
