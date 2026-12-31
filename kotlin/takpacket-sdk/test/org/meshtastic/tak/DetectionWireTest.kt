@@ -117,11 +117,13 @@ class DetectionWireTest {
         val nested = deserialize(field47("08015005") + serialize(packet(null)))
         assertEquals(DetectionData(kind = Kind.Uas), nested.detection)
         assertEquals("UAS-1", nested.callsign)
-        // Tag 47 as a varint takes nothing from the fields on either side of it.
+        // Tag 47 as a varint takes nothing from the fields before it or after it.
         val plain = serialize(packet(null))
-        val between = deserialize(plain + "f80205".decodeHex().toByteArray() + plain)
-        assertEquals("UAS-1", between.callsign)
-        assertEquals("2f6d3b8e-5a41-4c1f-9e07-6b2d8c4a1f35", between.uid)
+        val varint47 = "f80205".decodeHex().toByteArray()
+        for (around in listOf(plain + varint47, varint47 + plain)) {
+            assertEquals("UAS-1", deserialize(around).callsign)
+            assertEquals("2f6d3b8e-5a41-4c1f-9e07-6b2d8c4a1f35", deserialize(around).uid)
+        }
     }
 
     @Test
