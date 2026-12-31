@@ -5,9 +5,12 @@ import Foundation
 
 private typealias Scalars = [Unicode.Scalar]
 
-// Tokens a raw-detail fragment may not contain anywhere: the wrapper's own tags,
-// and the declarations CotXmlParser refuses a whole document over.
-private let foreignTokens = ["<event", "</event", "<detail", "</detail", "<!doctype", "<!entity"]
+// Refused anywhere, comments and CDATA included: the declarations CotXmlParser
+// refuses a whole document over. A </detail> end tag is refused the same way,
+// since extractRawDetailBytes would stop at it.
+private let foreignDeclarations = ["<!doctype", "<!entity"]
+// Deepest element nesting accepted; libxml2 gives up at 256.
+private let maxDepth = 32
 private let reservedNamespaces = ["http://www.w3.org/XML/1998/namespace", "http://www.w3.org/2000/xmlns/"]
 private let predefinedReferences = ["&amp;", "&lt;", "&gt;", "&quot;", "&apos;"]
 
@@ -26,14 +29,19 @@ func decodeRawDetail(_ bytes: Data) -> String? {
 /// Whether raw-detail text may be emitted verbatim inside `<detail>`:
 /// well-formed, namespace-well-formed element content with no DTD (balanced
 /// elements, terminated attributes, comments, CDATA and PIs, and no references
-/// beyond the predefined and numeric ones). It may not carry an
-/// `<event>`/`<detail>` tag or a DOCTYPE/ENTITY token, and names must be ASCII.
-/// The other bindings implement the same rules.
+/// beyond the predefined and numeric ones). Names must be ASCII, elements nest
+/// at most 32 deep and none is named `event`, `xml:space` is `default` or
+/// `preserve`, and no `</detail` end tag or DOCTYPE/ENTITY token appears
+/// anywhere. The other bindings implement the same rules.
 func isRawDetailWellFormed(_ text: String) -> Bool {
     let s = Scalars(text.unicodeScalars)
     let lowered = s.map { "A" <= $0 && $0 <= "Z" ? Unicode.Scalar(UInt8($0.value) + 32) : $0 }
     for i in lowered.indices where lowered[i] == "<" {
-        if foreignTokens.contains(where: { at(lowered, i, $0) }) { return false }
+        if foreignDeclarations.contains(where: { at(lowered, i, $0) }) { return false }
+        if at(lowered, i, "</detail") {
+            let next = i + 8
+            if next == lowered.count || !(isNameChar(lowered[next]) || lowered[next] == ":") { return false }
+        }
     }
     if !s.allSatisfy({ isXmlChar($0.value) }) { return false }
     var open: [OpenElement] = []
@@ -156,8 +164,10 @@ private func skipEndTag(_ s: Scalars, _ i: Int, _ open: inout [OpenElement]) -> 
 
 /// Index after the start or empty-element tag at `i`, or nil if malformed.
 private func skipStartTag(_ s: Scalars, _ i: Int, _ open: inout [OpenElement]) -> Int? {
-    guard let nameEnd = skipQName(s, i + 1) else { return nil }
+    guard let nameEnd = skipQName(s, i + 1), open.count < maxDepth else { return nil }
     let name = string(s, (i + 1)..<nameEnd)
+    // The Kotlin and Swift parsers read an <event> at any depth as the envelope.
+    if name.split(separator: ":").last == "event" { return nil }
     var attributes: [String: String] = [:]
     var end = nameEnd
     var start = skipSpace(s, end)
@@ -186,6 +196,7 @@ private func skipStartTag(_ s: Scalars, _ i: Int, _ open: inout [OpenElement]) -
         if value.isEmpty || prefix == "xml" || prefix == "xmlns" { return nil }
         prefixes.insert(prefix)
     }
+    if let space = attributes["xml:space"], space != "default" && space != "preserve" { return nil }
     let parts = name.split(separator: ":")
     if parts.count == 2 && !prefixes.contains(String(parts[0])) { return nil }
     var localNames: Set<String> = []

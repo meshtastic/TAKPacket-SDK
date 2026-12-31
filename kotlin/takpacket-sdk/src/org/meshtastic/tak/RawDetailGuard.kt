@@ -1,8 +1,8 @@
 package org.meshtastic.tak
 
-// Tokens a raw-detail fragment may not contain anywhere: the wrapper's own tags,
-// and the declarations CotXmlParser refuses a whole document over.
-private val FOREIGN_TOKENS = listOf("<event", "</event", "<detail", "</detail", "<!doctype", "<!entity")
+// Refused anywhere, comments and CDATA included: the declarations CotXmlParser refuses
+// a whole document over, and a </detail> at which extractRawDetailBytes would stop.
+private val FOREIGN_TEXT = Regex("<!doctype|<!entity|</detail(?![a-z0-9_.:-])")
 
 // Element, attribute and PI names are ASCII only: XML parsers disagree about the rest.
 internal const val XML_NCNAME: String = "[A-Za-z_][A-Za-z0-9_.-]*"
@@ -31,12 +31,14 @@ internal fun decodeRawDetail(bytes: ByteArray): String =
 /**
  * True if raw-detail [text] may be appended verbatim inside `<detail>`: well-formed, namespace-well-formed element
  * content with no DTD (balanced elements, terminated attributes, comments, CDATA and PIs, and no references beyond the
- * predefined and numeric ones). It may not carry an `<event>`/`<detail>` tag or a DOCTYPE/ENTITY token, and names must
- * be ASCII. The other bindings implement the same rules.
+ * predefined and numeric ones). Names must be ASCII, elements nest at most 32 deep and none is named `event`,
+ * `xml:space` is `default` or `preserve`, and no `</detail` end tag or DOCTYPE/ENTITY token appears anywhere. The other
+ * bindings implement the same rules.
  */
 internal fun isRawDetailWellFormed(text: String): Boolean {
-    val lower = text.lowercase()
-    if (FOREIGN_TOKENS.any { it in lower } || !text.all(::isXmlChar)) return false
+    // ASCII case only: full Unicode lowercasing differs between the bindings.
+    val lower = text.map { if (it in 'A'..'Z') it.lowercaseChar() else it }.joinToString("")
+    if (FOREIGN_TEXT.containsMatchIn(lower) || !text.all(::isXmlChar)) return false
     val open = mutableListOf<OpenElement>()
     var i = 0
     while (i in text.indices) {

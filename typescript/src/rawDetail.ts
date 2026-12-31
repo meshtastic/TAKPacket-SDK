@@ -1,8 +1,11 @@
 // The guard on the raw-detail passthrough.
 
-// Tokens a raw-detail fragment may not contain anywhere: the wrapper's own tags,
-// and the declarations parseCotXml refuses a whole document over.
-const FOREIGN_TOKENS = ["<event", "</event", "<detail", "</detail", "<!doctype", "<!entity"];
+// Refused anywhere, comments and CDATA included: the declarations parseCotXml refuses
+// a whole document over, and a </detail> at which extractRawDetailBytes would stop.
+const FOREIGN_TEXT = /<!doctype|<!entity|<\/detail(?![a-z0-9_.:\-])/;
+// Deepest element nesting accepted; libxml2 gives up at 256.
+const MAX_DEPTH = 32;
+const XML_SPACE_VALUES = ["default", "preserve"];
 
 const NOT_XML_CHAR = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
 // Element, attribute and PI names are ASCII only: XML parsers disagree about the rest.
@@ -32,13 +35,14 @@ export function decodeRawDetail(raw: Uint8Array | string): string {
  * True if raw-detail text may be emitted verbatim inside `<detail>`: well-formed,
  * namespace-well-formed element content with no DTD (balanced elements,
  * terminated attributes, comments, CDATA and PIs, and no references beyond the
- * predefined and numeric ones). It may not carry an `<event>`/`<detail>` tag or
- * a DOCTYPE/ENTITY token, and names must be ASCII. The other bindings implement
- * the same rules.
+ * predefined and numeric ones). Names must be ASCII, elements nest at most 32
+ * deep and none is named `event`, `xml:space` is `default` or `preserve`, and no
+ * `</detail` end tag or DOCTYPE/ENTITY token appears anywhere. The other
+ * bindings implement the same rules.
  */
 export function isRawDetailWellFormed(text: string): boolean {
-  const lower = text.toLowerCase();
-  if (FOREIGN_TOKENS.some((token) => lower.includes(token))) return false;
+  // ASCII case only: full Unicode lowercasing differs between the bindings.
+  if (FOREIGN_TEXT.test(text.replace(/[A-Z]/g, (c) => c.toLowerCase()))) return false;
   if (NOT_XML_CHAR.test(text)) return false;
   const open: OpenElement[] = [];
   let i = 0;
@@ -105,7 +109,8 @@ function skipEndTag(text: string, i: number, open: OpenElement[]): number {
 /** Index after the start or empty-element tag at `i`, or -1 if malformed. */
 function skipStartTag(text: string, i: number, open: OpenElement[]): number {
   const name = matchAt(QNAME, text, i + 1);
-  if (!name) return -1;
+  // The Kotlin and Swift parsers read an <event> at any depth as the envelope.
+  if (!name || open.length >= MAX_DEPTH || name[0].split(":").pop() === "event") return -1;
   const attributes = new Map<string, string>();
   let end = i + 1 + name[0].length;
   let start: number;
@@ -141,6 +146,7 @@ function skipStartTag(text: string, i: number, open: OpenElement[]): number {
       }
     }
   }
+  if (!XML_SPACE_VALUES.includes(attributes.get("xml:space") ?? "default")) return -1;
   const colon = name[0].indexOf(":");
   if (colon >= 0 && !prefixes.has(name[0].slice(0, colon))) return -1;
   const localNames = new Set<string>();

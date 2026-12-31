@@ -10,6 +10,7 @@ tasks:
       cotXml: ${module.rootDir}/../../testdata/cot_xml
       golden: ${module.rootDir}/../../testdata/golden
       protobuf: ${module.rootDir}/../../testdata/protobuf
+      rawDetail: ${module.rootDir}/../../testdata/raw_detail
       outputDir: ${taskOutputDir}
 
 generated:

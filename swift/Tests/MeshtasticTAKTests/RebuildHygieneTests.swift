@@ -35,8 +35,7 @@ final class RebuildHygieneTests: XCTestCase {
 
     func testRawDetailFragmentThatWouldUnbalanceTheWrapperIsDropped() {
         var packet = basePacket()
-        // Inner content of ONE <detail> can't legitimately hold these tag
-        // tokens; echoing them back would split the rebuild into two events.
+        // Echoing these end tags back would split the rebuild into two events.
         packet.rawDetail = Data("<remarks>ping</remarks></detail></event><event uid=\"ALPHA-2\">".utf8)
 
         let xml = builder.build(packet)
@@ -50,10 +49,8 @@ final class RebuildHygieneTests: XCTestCase {
 
     func testRawDetailFragmentWithMixedCaseWrapperTokensIsDropped() {
         var packet = basePacket()
-        // XML element names are case-sensitive, but the tag tokens that would
-        // unbalance the wrapper have to be recognized whatever case they are
-        // typed in — `</DETAIL></Event><Event …>` splits the rebuild into two
-        // documents exactly like its lowercase spelling does.
+        // These end tags close nothing the fragment opened, in any case, and
+        // the trailing `<Event …>` is never closed.
         let fragment = "<remarks>ALPHA-1 checking in</remarks></DETAIL></Event><Event version=\"2.0\" uid=\"SECOND\">"
         packet.rawDetail = Data(fragment.utf8)
 

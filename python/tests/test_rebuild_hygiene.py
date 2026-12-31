@@ -3,11 +3,9 @@
 Two invariants are locked here:
 
 1. The raw-detail fallback stores the inner content of a SINGLE ``<detail>``
-   element. Well-formed CoT escapes a literal ``<`` as ``&lt;``, so that
-   content can never legitimately carry an ``<event>``/``<detail>`` tag token.
-   A fragment that does is malformed and is dropped — re-emitting it verbatim
-   would unbalance the wrapper the builder is writing into and leave the
-   receiver unable to parse the result as one event.
+   element. A fragment that is not well-formed element content is dropped —
+   re-emitting it verbatim would unbalance the wrapper the builder is writing
+   into and leave the receiver unable to parse the result as one event.
 2. A contact endpoint never travels over the mesh: the parser stores none, and
    the builder always emits the "reply via this server" constant even when a
    packet from an older sender still carries a concrete host.
@@ -70,15 +68,8 @@ def test_raw_detail_fragment_closing_the_wrapper_is_dropped():
 
 
 def test_raw_detail_fragment_closing_the_wrapper_in_mixed_case_is_dropped():
-    """The tag-token check is case-insensitive.
-
-    XML element names are case-sensitive, so ``</DETAIL></Event>`` never closes
-    the wrapper the builder is writing into — but it is not the content of a
-    single ``<detail>`` either, and re-emitting it produces a document with two
-    ``event`` elements in it. Case is therefore irrelevant to the decision: any
-    spelling of the tag tokens marks the fragment malformed and drops it, the
-    same as the all-lowercase spelling above.
-    """
+    """These end tags close nothing the fragment opened, in any case, and the
+    trailing ``<Event>`` is never closed."""
     pkt = _pli_packet()
     pkt.raw_detail = (
         b'<remarks>ALPHA-1 checking in</remarks>'
@@ -89,7 +80,7 @@ def test_raw_detail_fragment_closing_the_wrapper_in_mixed_case_is_dropped():
 
     assert "</DETAIL></Event><Event" not in xml, f"malformed fragment re-emitted:\n{xml}"
     assert 'uid="SECOND"' not in xml, f"second event header re-emitted:\n{xml}"
-    # Count case-insensitively: the fragment's tokens are not lowercase, so the
+    # Count case-insensitively: the fragment's tags are not lowercase, so the
     # plain xml.count() used by the sibling tests would not see them at all.
     lowered = xml.lower()
     assert lowered.count("<event") == 1, f"expected exactly one event element:\n{xml}"
@@ -149,6 +140,7 @@ def test_well_formed_raw_detail_is_emitted_verbatim(case):
     xml = _build_raw_detail(raw)
 
     assert raw.decode("utf-8") in xml
+    assert raw in parser.extract_raw_detail_bytes(xml)
     ET.fromstring(xml)
 
 

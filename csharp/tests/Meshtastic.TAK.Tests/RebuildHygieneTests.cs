@@ -63,12 +63,8 @@ public class RebuildHygieneTests
     [Fact]
     public void RawDetail_FragmentCarryingMixedCaseEventTokens_IsNotEmitted()
     {
-        // XML tag names are case-sensitive, but a receiver's parser matches
-        // "</DETAIL>" to a "<detail>" it never saw just as readily as
-        // "</detail>" would — so a fragment that closes the wrapper in mixed
-        // or upper case unbalances the document exactly like the lowercase
-        // form and must be dropped exactly like it. Counted case-insensitively
-        // so the mixed-case tags in the fragment are actually seen: an
+        // These end tags close nothing the fragment opened, in any case, and the
+        // trailing "<Event " is never closed. Counted case-insensitively: an
         // ordinal count would score "<Event " as zero and pass regardless.
         var pkt = RawDetailPacket(
             "<remarks>ALPHA-1 checking in</remarks></DETAIL></Event><Event version=\"2.0\" uid=\"SECOND\">");

@@ -10,10 +10,13 @@ namespace Meshtastic.TAK;
 /// <summary>The guard on the raw-detail passthrough.</summary>
 internal static class RawDetailGuard
 {
-    // Tokens a raw-detail fragment may not contain anywhere: the wrapper's own tags,
-    // and the declarations CotXmlParser refuses a whole document over.
-    private static readonly string[] ForeignTokens =
-        { "<event", "</event", "<detail", "</detail", "<!doctype", "<!entity" };
+    // Refused anywhere, comments and CDATA included: the declarations CotXmlParser refuses
+    // a whole document over, and a </detail> at which ExtractRawDetailBytes would stop.
+    private static readonly Regex ForeignText =
+        new(@"<!doctype|<!entity|</detail(?![a-z0-9_.:\-])", RegexOptions.CultureInvariant);
+
+    // Deepest element nesting accepted; libxml2 gives up at 256.
+    private const int MaxDepth = 32;
 
     private static readonly string[] ReservedNamespaces =
         { "http://www.w3.org/XML/1998/namespace", "http://www.w3.org/2000/xmlns/" };
@@ -50,14 +53,17 @@ internal static class RawDetailGuard
     /// <remarks>
     /// The text must be well-formed, namespace-well-formed element content with no
     /// DTD: balanced elements, terminated attributes, comments, CDATA and PIs, and
-    /// no references beyond the predefined and numeric ones. It may not carry an
-    /// <c>&lt;event&gt;</c>/<c>&lt;detail&gt;</c> tag or a DOCTYPE/ENTITY token, and
-    /// names must be ASCII. The other bindings implement the same rules.
+    /// no references beyond the predefined and numeric ones. Names must be ASCII,
+    /// elements nest at most 32 deep and none is named <c>event</c>,
+    /// <c>xml:space</c> is <c>default</c> or <c>preserve</c>, and no
+    /// <c>&lt;/detail</c> end tag or DOCTYPE/ENTITY token appears anywhere. The
+    /// other bindings implement the same rules.
     /// </remarks>
     public static bool IsWellFormed(string text)
     {
-        var lower = text.ToLowerInvariant();
-        if (ForeignTokens.Any(token => lower.Contains(token, StringComparison.Ordinal))) return false;
+        // ASCII case only: full Unicode lowercasing differs between the bindings.
+        var lower = new string(text.Select(c => c is >= 'A' and <= 'Z' ? (char)(c + 32) : c).ToArray());
+        if (ForeignText.IsMatch(lower)) return false;
         if (!text.All(IsXmlChar)) return false;
         var open = new Stack<OpenElement>();
         var i = 0;
@@ -136,7 +142,8 @@ internal static class RawDetailGuard
     private static int SkipStartTag(string text, int i, Stack<OpenElement> open)
     {
         var name = QName.Match(text, i + 1);
-        if (!name.Success) return -1;
+        // The Kotlin and Swift parsers read an <event> at any depth as the envelope.
+        if (!name.Success || open.Count >= MaxDepth || name.Value.Split(':')[^1] == "event") return -1;
         var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
         var end = i + 1 + name.Length;
         var start = SkipSpace(text, end);
@@ -173,6 +180,7 @@ internal static class RawDetailGuard
             if (value.Length == 0 || prefix is "xml" or "xmlns") return -1;
             prefixes.Add(prefix);
         }
+        if (attributes.TryGetValue("xml:space", out var space) && space is not ("default" or "preserve")) return -1;
         var colon = name.Value.IndexOf(':');
         if (colon >= 0 && !prefixes.Contains(name.Value[..colon])) return -1;
         var localNames = new HashSet<string>(StringComparer.Ordinal);

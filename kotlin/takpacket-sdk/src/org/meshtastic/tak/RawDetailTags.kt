@@ -10,6 +10,10 @@ private val ATTRIBUTE = Regex("$XML_SPACE+($QNAME)$XML_SPACE*=$XML_SPACE*$QUOTED
 private val START_TAG_END = Regex("$XML_SPACE*(/?)>")
 private val RESERVED_NAMESPACES = listOf("http://www.w3.org/XML/1998/namespace", "http://www.w3.org/2000/xmlns/")
 private const val XMLNS_PREFIXED = "xmlns:"
+private val XML_SPACE_VALUES = listOf("default", "preserve")
+
+// Deepest element nesting accepted; libxml2 gives up at 256.
+private const val MAX_DEPTH = 32
 
 internal class OpenElement(
     val name: String,
@@ -27,6 +31,43 @@ internal fun skipEndTag(
     return if (tag != null && matches) tag.range.last + 1 else -1
 }
 
+private class Attributes(
+    val values: Map<String, String>,
+    val repeated: Boolean,
+    val end: Int,
+)
+
+private fun readAttributes(
+    text: String,
+    from: Int,
+): Attributes {
+    val values = mutableMapOf<String, String>()
+    var repeated = false
+    var end = from
+    var attribute = ATTRIBUTE.matchAt(text, end)
+    while (attribute != null) {
+        val (key, doubleQuoted, singleQuoted) = attribute.destructured
+        // Only one of the two quoted groups takes part in a match.
+        repeated = values.put(key, doubleQuoted + singleQuoted) != null || repeated
+        end = attribute.range.last + 1
+        attribute = ATTRIBUTE.matchAt(text, end)
+    }
+    return Attributes(values, repeated, end)
+}
+
+/** Whether [element] may open inside [depth] open elements with these [attributes]. */
+private fun isAllowed(
+    element: String,
+    depth: Int,
+    attributes: Attributes,
+): Boolean =
+    depth < MAX_DEPTH &&
+        // The Kotlin and Swift parsers read an <event> at any depth as the envelope.
+        element.substringAfter(':') != "event" &&
+        !attributes.repeated &&
+        attributes.values["xml:space"].let { it == null || it in XML_SPACE_VALUES } &&
+        attributes.values.values.all(::hasOnlyKnownReferences)
+
 /** Index after the start or empty-element tag at [i], or -1 if malformed. */
 internal fun skipStartTag(
     text: String,
@@ -35,26 +76,16 @@ internal fun skipStartTag(
 ): Int {
     // With no name, nothing after the end of the text can match below.
     val name = START_TAG_NAME.matchAt(text, i)
-    val attributes = mutableMapOf<String, String>()
-    var end = name?.range?.last?.plus(1) ?: text.length
-    var repeated = false
-    var attribute = ATTRIBUTE.matchAt(text, end)
-    while (attribute != null) {
-        val (key, doubleQuoted, singleQuoted) = attribute.destructured
-        // Only one of the two quoted groups takes part in a match.
-        repeated = attributes.put(key, doubleQuoted + singleQuoted) != null || repeated
-        end = attribute.range.last + 1
-        attribute = ATTRIBUTE.matchAt(text, end)
-    }
-    val close = START_TAG_END.matchAt(text, end)
-    val prefixes = declaredPrefixes(attributes, open.lastOrNull()?.prefixes ?: setOf("xml"))
+    val elementName = name?.groupValues?.get(1).orEmpty()
+    val attributes = readAttributes(text, name?.range?.last?.plus(1) ?: text.length)
+    val close = START_TAG_END.matchAt(text, attributes.end)
+    val prefixes = declaredPrefixes(attributes.values, open.lastOrNull()?.prefixes ?: setOf("xml"))
     val valid =
-        !repeated &&
-            attributes.values.all(::hasOnlyKnownReferences) &&
+        isAllowed(elementName, open.size, attributes) &&
             prefixes != null &&
-            prefixesResolve(name?.groupValues?.get(1).orEmpty(), attributes.keys, prefixes)
+            prefixesResolve(elementName, attributes.values.keys, prefixes)
     if (!valid || name == null || close == null) return -1
-    if (close.groupValues[1].isEmpty()) open.add(OpenElement(name.groupValues[1], prefixes.orEmpty()))
+    if (close.groupValues[1].isEmpty()) open.add(OpenElement(elementName, prefixes.orEmpty()))
     return close.range.last + 1
 }
 

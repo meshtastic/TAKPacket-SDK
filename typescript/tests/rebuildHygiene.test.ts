@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { SaxesParser } from "saxes";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseCotXml } from "../src/CotXmlParser.js";
@@ -17,15 +18,19 @@ function buildRawDetail(rawDetail: Buffer): string {
   return buildCotXml({ uid: "ALPHA-1", callsign: "ALPHA-1", latitudeI: 388895000, longitudeI: -770353000, rawDetail });
 }
 
+/** Throws unless `xml` is namespace-well-formed. */
+function parseStrictly(xml: string): void {
+  new SaxesParser({ xmlns: true }).write(xml).close();
+}
+
 const withoutTimes = (xml: string) => xml.replace(/ (time|start|stale)="[^"]*"/g, "");
 
 /**
  * Locks two rebuild invariants:
  *
- *  1. The raw-detail passthrough only re-emits a fragment that can sit inside
- *     ONE `<detail>` element. A fragment carrying an `<event>` / `<detail>` tag
- *     token would unbalance the wrapper, so it is dropped and the rebuilt
- *     document still parses as a single event.
+ *  1. The raw-detail passthrough only re-emits a fragment that is well-formed
+ *     content of ONE `<detail>` element. Anything else is dropped and the
+ *     rebuilt document still parses as a single event.
  *  2. The `<contact>` endpoint is neither stored on parse nor taken from the
  *     packet on rebuild — the `*:-1:stcp` default is always emitted, because a
  *     peer's concrete endpoint is not dialable by other mesh members.
@@ -35,11 +40,7 @@ describe("RebuildHygiene", () => {
     return haystack.split(needle).length - 1;
   }
 
-  /**
-   * XML element names are case-sensitive, but a fragment that spells the
-   * wrapper tokens in any case still unbalances the document the same way,
-   * so the tag-token census has to ignore case.
-   */
+  /** A re-emitted `<Event>` would slip past a case-sensitive count. */
   function countOccurrencesIgnoringCase(haystack: string, needle: string): number {
     return countOccurrences(haystack.toLowerCase(), needle.toLowerCase());
   }
@@ -66,12 +67,8 @@ describe("RebuildHygiene", () => {
   });
 
   it("drops a raw-detail fragment that closes the wrapper with mixed-case tag tokens", () => {
-    // XML tag names are case-sensitive, so `</DETAIL></Event>` does not close
-    // the lowercase wrapper this builder emits — but a receiver's parser still
-    // sees the document run off the rails, and the second `<Event ...>` start
-    // tag leaves the rebuilt XML with an unbalanced element census. The guard
-    // therefore compares case-insensitively; if it stopped doing so, this
-    // fragment would sail through and be re-emitted verbatim.
+    // These end tags close nothing the fragment opened, in any case, and the
+    // second `<Event ...>` start tag is never closed.
     const fragment =
       `<remarks>ALPHA-1 checking in</remarks></DETAIL></Event><Event version="2.0" uid="SECOND">`;
     const packet: TAKPacketV2 = {
@@ -87,7 +84,7 @@ describe("RebuildHygiene", () => {
     expect(xml).not.toContain(fragment);
     // The distinctive marker of the trailing start tag never reaches the output.
     expect(xml).not.toContain(`uid="SECOND"`);
-    // Exactly one event element, counting tag tokens in any case: were the
+    // Exactly one event element, counting tags in any case: were the
     // fragment re-emitted, the mixed-case `</Event><Event ...>` pair would
     // push both of these to 2.
     expect(countOccurrencesIgnoringCase(xml, "<event")).toBe(1);
@@ -138,10 +135,14 @@ describe("RebuildHygiene", () => {
   });
 
   it.each(rawDetailCases("accept"))("emits well-formed raw detail verbatim: %s", (_name, raw) => {
-    expect(buildRawDetail(raw)).toContain(raw.toString("utf-8"));
+    const xml = buildRawDetail(raw);
+    expect(xml).toContain(raw.toString("utf-8"));
+    parseStrictly(xml);
   });
 
   it.each(rawDetailCases("reject"))("drops malformed raw detail: %s", (_name, raw) => {
-    expect(withoutTimes(buildRawDetail(raw))).toBe(withoutTimes(buildRawDetail(Buffer.alloc(0))));
+    const xml = buildRawDetail(raw);
+    expect(withoutTimes(xml)).toBe(withoutTimes(buildRawDetail(Buffer.alloc(0))));
+    parseStrictly(xml);
   });
 });

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import re
 
-# Tokens a raw-detail fragment may not contain anywhere: the wrapper's own tags,
-# and the declarations CotXmlParser refuses a whole document over.
-_RAW_DETAIL_FOREIGN_TOKENS = ("<event", "</event", "<detail", "</detail", "<!doctype", "<!entity")
+# Refused anywhere, comments and CDATA included: the declarations CotXmlParser refuses
+# a whole document over, and a </detail> at which extract_raw_detail_bytes would stop.
+_RAW_DETAIL_FOREIGN_TEXT = re.compile(r"<!doctype|<!entity|</detail(?![a-z0-9_.:\-])")
+# Deepest element nesting accepted; libxml2 gives up at 256.
+_MAX_DEPTH = 32
+_XML_SPACE_VALUES = ("default", "preserve")
 
 _NOT_XML_CHAR = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 # Element, attribute and PI names are ASCII only: XML parsers disagree about the rest.
@@ -23,12 +26,14 @@ def _raw_detail_is_well_formed(text: str) -> bool:
 
     True only if it is well-formed, namespace-well-formed element content with
     no DTD: balanced elements, terminated attributes, comments, CDATA and PIs,
-    and no references beyond the predefined and numeric ones. It may not carry
-    an ``<event>``/``<detail>`` tag or a DOCTYPE/ENTITY token, and names must be
-    ASCII. The other bindings implement the same rules.
+    and no references beyond the predefined and numeric ones. Names must be
+    ASCII, elements nest at most 32 deep and none is named ``event``,
+    ``xml:space`` is ``default`` or ``preserve``, and no ``</detail`` end tag or
+    DOCTYPE/ENTITY token appears anywhere. The other bindings implement the same
+    rules.
     """
-    lowered = text.lower()
-    if any(token in lowered for token in _RAW_DETAIL_FOREIGN_TOKENS):
+    # ASCII case only: full Unicode lowercasing differs between the bindings.
+    if _RAW_DETAIL_FOREIGN_TEXT.search(text.encode().lower().decode()):
         return False
     if _NOT_XML_CHAR.search(text):
         return False
@@ -98,7 +103,8 @@ def _skip_end_tag(text: str, i: int, open_elements: list) -> int:
 def _skip_start_tag(text: str, i: int, open_elements: list) -> int:
     """Index after the start or empty-element tag at ``i``, or -1 if malformed."""
     name = _QNAME.match(text, i + 1)
-    if not name:
+    # The Kotlin and Swift parsers read an <event> at any depth as the envelope.
+    if not name or len(open_elements) >= _MAX_DEPTH or name.group().rpartition(":")[2] == "event":
         return -1
     attributes: dict[str, str] = {}
     end = name.end()
@@ -140,6 +146,8 @@ def _skip_start_tag(text: str, i: int, open_elements: list) -> int:
                 if not value or prefix in ("xml", "xmlns"):
                     return -1
                 prefixes.add(prefix)
+    if attributes.get("xml:space", "default") not in _XML_SPACE_VALUES:
+        return -1
     element_prefix, colon, _ = name.group().rpartition(":")
     if colon and element_prefix not in prefixes:
         return -1
