@@ -356,6 +356,29 @@ public final class org/meshtastic/tak/NoOpLogger : org/meshtastic/tak/Logger {
 	public fun log (Ljava/lang/String;)V
 }
 
+public final class org/meshtastic/tak/RouteDataPackage {
+	public static final field INSTANCE Lorg/meshtastic/tak/RouteDataPackage;
+	public static final field KML_ENTRY_NAME Ljava/lang/String;
+	public static final field MANIFEST_ENTRY_NAME Ljava/lang/String;
+	public static final field MAX_WAYPOINTS I
+	public final fun build (Lorg/meshtastic/tak/TakPacketV2Data;)Lorg/meshtastic/tak/RoutePackage;
+}
+
+public final class org/meshtastic/tak/RoutePackage {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/meshtastic/tak/RoutePackage;
+	public static synthetic fun copy$default (Lorg/meshtastic/tak/RoutePackage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lorg/meshtastic/tak/RoutePackage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFileName ()Ljava/lang/String;
+	public final fun getKml ()Ljava/lang/String;
+	public final fun getManifest ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class org/meshtastic/tak/StartRecovery : java/lang/Enum {
 	public static final field ABSENT Lorg/meshtastic/tak/StartRecovery;
 	public static final field RECOVERED Lorg/meshtastic/tak/StartRecovery;

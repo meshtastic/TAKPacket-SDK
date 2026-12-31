@@ -929,27 +929,19 @@ The SDK applies several optimizations to minimize wire payload size:
 
 ATAK silently ignores `b-m-r` route CoT events received over TCP streaming connections. Routes are only accepted from KML/GPX file import, TAK Server mission sync, or data packages auto-imported from `/sdcard/atak/tools/datapackage/`. iTAK does not have this limitation.
 
-The Meshtastic Android app works around this by converting mesh-received routes into KML data packages:
-
-1. Route arrives from mesh as a compressed TAKPacketV2
-2. SDK decompresses and reconstructs the route XML with waypoint coordinates
-3. `RouteDataPackageGenerator` extracts waypoints and generates a KML `<LineString>`
-4. KML is packaged in a MissionPackageManifest v2 zip with `manifest.xml`
-5. Zip is written to `/sdcard/atak/tools/datapackage/{routeUid}.zip`
-6. ATAK auto-imports the data package and renders the route in Route Manager
+The Kotlin and Swift bindings build the text of such a package from a decoded route packet:
+`RouteDataPackage.build(packet)` returns a file name, a KML `<LineString>` and a MissionPackageManifest v2
+document, or null unless the packet is a `b-m-r` route with 2 to 64 waypoints that are all on the globe.
+Zipping and delivering the file stay with the caller.
 
 ```
-Route over LoRa mesh (~122 bytes)
+Route over LoRa mesh
     ↓ TakCompressor.decompress()
-Route CoT XML (waypoints, method, direction)
-    ↓ RouteDataPackageGenerator.generateDataPackage()
-{routeUid}.zip
-├── {routeUid}.kml      ← KML LineString with lon,lat,hae coordinates
-└── manifest.xml         ← MissionPackageManifest v2
-    ↓ AtakFileWriter.writeToImportDir()
-/sdcard/atak/tools/datapackage/{routeUid}.zip
-    ↓ ATAK auto-import
-Route rendered in ATAK Route Manager
+Decoded packet
+    ↓ RouteDataPackage.build()
+{fileName}.zip          ← zipped by the caller
+├── route.kml           ← KML LineString with lon,lat,0 coordinates
+└── manifest.xml        ← MissionPackageManifest v2
 ```
 
 ## Supported Platforms

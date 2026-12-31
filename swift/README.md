@@ -53,6 +53,7 @@ let cotXml = CotXmlBuilder().build(received)
 | `CotXmlParser` | CoT XML → `TakPacketV2` |
 | `CotXmlBuilder` | `TakPacketV2` → CoT XML |
 | `TakCompressor` | `TakPacketV2` ↔ compressed wire payload |
+| `RouteDataPackage` | Decoded route → KML + manifest text for an ATAK data package |
 | `CotTypeMapper` | CoT type string ↔ enum, aircraft classification |
 | `AtakPalette` | ATAK 14-color palette ↔ `Team` enum |
 | `DictionaryProvider` | Selects and loads the embedded zstd dictionaries |

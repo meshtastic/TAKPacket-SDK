@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Route Alpha</name>
+    <Placemark>
+      <name>Route Alpha</name>
+      <Style>
+        <LineStyle><color>ff0000ff</color><width>3</width></LineStyle>
+      </Style>
+      <LineString>
+        <coordinates>
+          -107.2448000,33.1204000,0
+          -107.2433000,33.1216000,0
+          -107.2420000,33.1229000,0
+        </coordinates>
+      </LineString>
+    </Placemark>
+  </Document>
+</kml>

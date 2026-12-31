@@ -289,6 +289,25 @@ final class org.meshtastic.tak/MeshEncodeResult { // org.meshtastic.tak/MeshEnco
     }
 }
 
+final class org.meshtastic.tak/RoutePackage { // org.meshtastic.tak/RoutePackage|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String) // org.meshtastic.tak/RoutePackage.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
+
+    final val fileName // org.meshtastic.tak/RoutePackage.fileName|{}fileName[0]
+        final fun <get-fileName>(): kotlin/String // org.meshtastic.tak/RoutePackage.fileName.<get-fileName>|<get-fileName>(){}[0]
+    final val kml // org.meshtastic.tak/RoutePackage.kml|{}kml[0]
+        final fun <get-kml>(): kotlin/String // org.meshtastic.tak/RoutePackage.kml.<get-kml>|<get-kml>(){}[0]
+    final val manifest // org.meshtastic.tak/RoutePackage.manifest|{}manifest[0]
+        final fun <get-manifest>(): kotlin/String // org.meshtastic.tak/RoutePackage.manifest.<get-manifest>|<get-manifest>(){}[0]
+
+    final fun component1(): kotlin/String // org.meshtastic.tak/RoutePackage.component1|component1(){}[0]
+    final fun component2(): kotlin/String // org.meshtastic.tak/RoutePackage.component2|component2(){}[0]
+    final fun component3(): kotlin/String // org.meshtastic.tak/RoutePackage.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): org.meshtastic.tak/RoutePackage // org.meshtastic.tak/RoutePackage.copy|copy(kotlin.String;kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.tak/RoutePackage.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // org.meshtastic.tak/RoutePackage.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.tak/RoutePackage.toString|toString(){}[0]
+}
+
 final class org.meshtastic.tak/TakCompressor { // org.meshtastic.tak/TakCompressor|null[0]
     constructor <init>(kotlin/Int = ...) // org.meshtastic.tak/TakCompressor.<init>|<init>(kotlin.Int){}[0]
 
@@ -1842,6 +1861,17 @@ final object org.meshtastic.tak/DictionaryProvider { // org.meshtastic.tak/Dicti
 
 final object org.meshtastic.tak/NoOpLogger : org.meshtastic.tak/Logger { // org.meshtastic.tak/NoOpLogger|null[0]
     final fun log(kotlin/String) // org.meshtastic.tak/NoOpLogger.log|log(kotlin.String){}[0]
+}
+
+final object org.meshtastic.tak/RouteDataPackage { // org.meshtastic.tak/RouteDataPackage|null[0]
+    final const val KML_ENTRY_NAME // org.meshtastic.tak/RouteDataPackage.KML_ENTRY_NAME|{}KML_ENTRY_NAME[0]
+        final fun <get-KML_ENTRY_NAME>(): kotlin/String // org.meshtastic.tak/RouteDataPackage.KML_ENTRY_NAME.<get-KML_ENTRY_NAME>|<get-KML_ENTRY_NAME>(){}[0]
+    final const val MANIFEST_ENTRY_NAME // org.meshtastic.tak/RouteDataPackage.MANIFEST_ENTRY_NAME|{}MANIFEST_ENTRY_NAME[0]
+        final fun <get-MANIFEST_ENTRY_NAME>(): kotlin/String // org.meshtastic.tak/RouteDataPackage.MANIFEST_ENTRY_NAME.<get-MANIFEST_ENTRY_NAME>|<get-MANIFEST_ENTRY_NAME>(){}[0]
+    final const val MAX_WAYPOINTS // org.meshtastic.tak/RouteDataPackage.MAX_WAYPOINTS|{}MAX_WAYPOINTS[0]
+        final fun <get-MAX_WAYPOINTS>(): kotlin/Int // org.meshtastic.tak/RouteDataPackage.MAX_WAYPOINTS.<get-MAX_WAYPOINTS>|<get-MAX_WAYPOINTS>(){}[0]
+
+    final fun build(org.meshtastic.tak/TakPacketV2Data): org.meshtastic.tak/RoutePackage? // org.meshtastic.tak/RouteDataPackage.build|build(org.meshtastic.tak.TakPacketV2Data){}[0]
 }
 
 final object org.meshtastic.tak/TakFragment { // org.meshtastic.tak/TakFragment|null[0]

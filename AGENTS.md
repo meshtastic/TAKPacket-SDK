@@ -21,6 +21,7 @@ testdata/
   fragment/          golden fragment sets: <case>.inner + <case>.frames + manifest.json (Kotlin-generated, FragmentGoldenTest; verified every run, regenerate with REGENERATE_FRAGMENT_GOLDENS=1)
   sanitizer/         CotMeshSanitizer input/output pairs (outputs Kotlin-generated, CotMeshSanitizerTest; verified every run, regenerate with REGENERATE_SANITIZER_GOLDENS=1)
   malformed/         malformed input test files
+  route_package/     expected RouteDataPackage text for protobuf/route_3wp.pb (hand-written; Kotlin and Swift assert it)
   compression-report.md   Auto-generated size report
 kotlin/              Canonical implementation (Kotlin Toolchain project; full KMP: jvm + js + wasmJs + wasmWasi + 9 native — consumes published org.meshtastic:protobufs)
 swift/               Swift Package (SwiftProtobuf + CZstd)

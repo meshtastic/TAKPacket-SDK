@@ -110,6 +110,7 @@ A PLI has no payload: set the envelope fields and an `a-f-*` type.
 | `CotXmlParser` | CoT XML → `TakPacketV2Data` |
 | `CotXmlBuilder` | `TakPacketV2Data` → CoT XML |
 | `TakCompressor` | `TakPacketV2Data` ↔ compressed wire payload |
+| `RouteDataPackage` | Decoded route → KML + manifest text for an ATAK data package |
 | `CotTypeMapper` | CoT type string ↔ enum, aircraft classification |
 | `AtakPalette` | ATAK 14-color palette ↔ `Team` enum |
 | `DictionaryProvider` | Selects and loads the embedded zstd dictionaries |
