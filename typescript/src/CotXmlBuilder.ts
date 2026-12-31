@@ -6,6 +6,7 @@ import type {
   RangeAndBearing, Route, RouteLink, CasevacReport, EmergencyAlert,
   TaskRequest, CotGeoPoint, ZMistEntry, TAKDetection,
 } from "./types.js";
+import { decodeRawDetail, isRawDetailWellFormed } from "./rawDetail.js";
 
 const TEAM_NAMES: Record<number, string> = {
   1: "White", 2: "Yellow", 3: "Orange", 4: "Magenta", 5: "Red", 6: "Maroon",
@@ -90,22 +91,6 @@ const RECEIPT_TYPE_NONE = 0;
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
-}
-
-/**
- * Well-formedness guard for the raw-detail passthrough. The stored bytes are
- * the inner content of ONE `<detail>` element, and well-formed CoT escapes a
- * literal `<` as `&lt;`, so that content can never legitimately carry an
- * `<event>` or `<detail>` tag token. A fragment that does is malformed:
- * re-emitting it verbatim would unbalance the enclosing `<detail>`/`<event>`
- * wrapper and produce a document the receiver can no longer parse as a single
- * event. Returns false for those so the caller drops the fragment and the
- * rebuilt document stays well-formed.
- */
-function isRawDetailWellFormed(text: string): boolean {
-  const lower = text.toLowerCase();
-  return !lower.includes("<event") && !lower.includes("</event") &&
-         !lower.includes("<detail") && !lower.includes("</detail");
 }
 
 /** Convert ARGB int to ABGR hex string (KML color format). */
@@ -441,13 +426,10 @@ export function buildCotXml(packet: TAKPacketV2): string {
     // Raw-detail fallback path: raw bytes of the original <detail>
     // element are shipped verbatim and re-emitted without any
     // normalization so the receiver round trip stays byte-exact with
-    // the source XML. A fragment that fails the well-formedness guard is
+    // the source XML. Bytes that are not UTF-8 or fail the guard are
     // dropped rather than re-emitted — the rest of the event still builds
     // normally, just without this <detail> body.
-    const raw = packet.rawDetail;
-    const text = typeof raw === "string"
-      ? raw
-      : Buffer.from(raw as Uint8Array).toString("utf-8");
+    const text = decodeRawDetail(packet.rawDetail);
     if (text.length > 0 && isRawDetailWellFormed(text)) lines.push(text);
   }
 

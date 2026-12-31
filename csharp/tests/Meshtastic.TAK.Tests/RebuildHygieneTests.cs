@@ -1,3 +1,6 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Google.Protobuf;
 using Meshtastic.TAK;
 using Meshtastic.Protobufs;
@@ -60,12 +63,8 @@ public class RebuildHygieneTests
     [Fact]
     public void RawDetail_FragmentCarryingMixedCaseEventTokens_IsNotEmitted()
     {
-        // XML tag names are case-sensitive, but a receiver's parser matches
-        // "</DETAIL>" to a "<detail>" it never saw just as readily as
-        // "</detail>" would — so a fragment that closes the wrapper in mixed
-        // or upper case unbalances the document exactly like the lowercase
-        // form and must be dropped exactly like it. Counted case-insensitively
-        // so the mixed-case tags in the fragment are actually seen: an
+        // These end tags close nothing the fragment opened, in any case, and the
+        // trailing "<Event " is never closed. Counted case-insensitively: an
         // ordinal count would score "<Event " as zero and pass regardless.
         var pkt = RawDetailPacket(
             "<remarks>ALPHA-1 checking in</remarks></DETAIL></Event><Event version=\"2.0\" uid=\"SECOND\">");
@@ -122,5 +121,45 @@ public class RebuildHygieneTests
         var pkt = _parser.Parse(xml);
         Assert.Equal("ALPHA-1", pkt.Callsign);
         Assert.Equal("", pkt.Endpoint);
+    }
+
+    // Shared by all five bindings: one raw-detail fragment per file, byte for byte.
+    private static readonly string RawDetailCases = Path.GetFullPath(
+        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "..", "testdata", "raw_detail"));
+
+    public static IEnumerable<object[]> CaseNames(string kind) =>
+        Directory.GetFiles(Path.Combine(RawDetailCases, kind), "*.xml")
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .Select(path => new object[] { Path.GetFileName(path) });
+
+    private static byte[] CaseBytes(string kind, string name) =>
+        File.ReadAllBytes(Path.Combine(RawDetailCases, kind, name));
+
+    private string BuildRawDetail(byte[] raw)
+    {
+        var pkt = RawDetailPacket("");
+        pkt.RawDetail = ByteString.CopyFrom(raw);
+        return _builder.Build(pkt);
+    }
+
+    private static string WithoutTimes(string xml) => Regex.Replace(xml, " (time|start|stale)=\"[^\"]*\"", "");
+
+    [Theory]
+    [MemberData(nameof(CaseNames), "accept")]
+    public void RawDetail_WellFormed_IsEmittedVerbatim(string name)
+    {
+        var raw = CaseBytes("accept", name);
+        var xml = BuildRawDetail(raw);
+        Assert.Contains(Encoding.UTF8.GetString(raw), xml, StringComparison.Ordinal);
+        XDocument.Parse(xml);
+    }
+
+    [Theory]
+    [MemberData(nameof(CaseNames), "reject")]
+    public void RawDetail_Malformed_IsDropped(string name)
+    {
+        var xml = BuildRawDetail(CaseBytes("reject", name));
+        Assert.Equal(WithoutTimes(BuildRawDetail(Array.Empty<byte>())), WithoutTimes(xml));
+        XDocument.Parse(xml);
     }
 }

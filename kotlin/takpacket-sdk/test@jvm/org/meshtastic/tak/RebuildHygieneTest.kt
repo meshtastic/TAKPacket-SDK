@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.io.encoding.Base64
 
 /**
  * Locks two rebuild invariants of [CotXmlBuilder] / [CotXmlParser]:
@@ -46,10 +48,8 @@ class RebuildHygieneTest {
 
     @Test
     fun `raw detail fragment holding event and detail tag tokens is left out of the rebuild`() {
-        // Detail inner content escapes a literal '<' as '&lt;', so a raw '<detail'
-        // or '<event' token means the stored fragment is malformed. Appending it
-        // verbatim would close the builder's own wrapper early and leave the
-        // receiver with something it can't read as a single event.
+        // Appending this verbatim would close the builder's own wrapper early and
+        // leave the receiver with something it can't read as a single event.
         val fragment = """<foo bar="1"/></detail></event><event version="2.0" uid="ALPHA-1-SPLICED">"""
         val rebuilt = builder.build(rawDetailPacket(fragment))
 
@@ -77,24 +77,16 @@ class RebuildHygieneTest {
 
     @Test
     fun `raw detail fragment closing the wrapper in mixed case is left out of the rebuild`() {
-        // Companion to the lowercase case above. XML element names are
-        // case-sensitive, so `</DETAIL></Event>` does not literally close the
-        // `<detail>`/`<event>` pair this builder opened — but an XML reader still
-        // has to see them as end tags with no matching start tag, and the trailing
-        // `<Event …>` is a second, never-closed element. Appending any of that
-        // verbatim leaves the receiver with a document that is not one event, so
-        // the guard has to recognise the tag tokens in ANY case, not just the
-        // lowercase spelling every other test here happens to use.
+        // Companion to the lowercase case above: these end tags close nothing the
+        // fragment opened, and the trailing `<Event …>` is never closed.
         val fragment =
             """<remarks>ALPHA-1 checking in</remarks></DETAIL></Event><Event version="2.0" uid="SECOND">"""
         val rebuilt = builder.build(rawDetailPacket(fragment))
 
-        // The distinctive marker of the fragment's trailing element. If the guard
-        // stopped folding case, the whole fragment would be appended and this uid
-        // would show up in the output.
+        // The distinctive marker of the fragment's trailing element.
         assertFalse(
             rebuilt.contains("""uid="SECOND""""),
-            "a fragment spelling the wrapper tokens in mixed case must not be re-emitted",
+            "an unbalanced fragment must not be re-emitted, whatever its case",
         )
         assertFalse(
             rebuilt.contains("</DETAIL>"),
@@ -188,5 +180,23 @@ class RebuildHygieneTest {
             packet.endpoint,
             "a concrete endpoint is unreachable across the mesh — the parser must not store it",
         )
+    }
+
+    private fun parse(xml: String) {
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        factory.newDocumentBuilder().parse(xml.byteInputStream())
+    }
+
+    @Test
+    fun `rebuilt documents for the shared raw detail cases parse`() {
+        val cases = InlinedFixtures.rawDetailAccept + InlinedFixtures.rawDetailReject
+        assertTrue(cases.isNotEmpty())
+        val unparseable =
+            cases.filterValues { b64 ->
+                val payload = TakPacketV2Data.Payload.RawDetail(Base64.decode(b64))
+                runCatching { parse(builder.build(rawDetailPacket("").copy(payload = payload))) }.isFailure
+            }
+
+        assertEquals(emptySet<String>(), unparseable.keys)
     }
 }

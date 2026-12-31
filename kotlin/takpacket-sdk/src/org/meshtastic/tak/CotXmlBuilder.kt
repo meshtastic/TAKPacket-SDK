@@ -740,7 +740,7 @@ public class CotXmlBuilder {
                 // isRawDetailWellFormed. A fragment that fails that check is
                 // dropped instead of appended; the rest of the event is built
                 // normally so the receiver still gets a usable document.
-                val rawDetail = payload.bytes.decodeToString()
+                val rawDetail = decodeRawDetail(payload.bytes)
                 if (rawDetail.isNotEmpty() && isRawDetailWellFormed(rawDetail)) {
                     sb.append(rawDetail)
                     if (!sb.endsWith("\n")) sb.append("\n")
@@ -980,25 +980,6 @@ public class CotXmlBuilder {
         sb.append("</event>")
 
         return BuiltCot(sb.toString(), recovery, originStart)
-    }
-
-    /**
-     * True when [text] can be appended verbatim as the inner content of the one
-     * `<detail>` element this builder opens.
-     *
-     * Well-formed CoT escapes a literal `<` as `&lt;`, so detail inner content can
-     * never legitimately hold an `<event>` or `<detail>` tag token. A fragment that
-     * carries one is malformed, and re-emitting it as-is would unbalance the
-     * enclosing `<detail>`/`<event>` wrapper — the receiver would be handed a
-     * document it can no longer read as a single event. Leaving such a fragment out
-     * keeps the rebuilt document well-formed.
-     */
-    private fun isRawDetailWellFormed(text: String): Boolean {
-        val lower = text.lowercase()
-        return !lower.contains("<event") &&
-            !lower.contains("</event") &&
-            !lower.contains("<detail") &&
-            !lower.contains("</detail")
     }
 
     private fun esc(s: String): String =

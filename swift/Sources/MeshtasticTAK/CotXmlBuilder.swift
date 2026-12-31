@@ -368,7 +368,7 @@ public class CotXmlBuilder {
             // XML. A fragment that doesn't hold up as inner content is
             // skipped instead (see isRawDetailWellFormed) — every other part
             // of the event is still built normally.
-            if !bytes.isEmpty, let text = String(data: bytes, encoding: .utf8),
+            if !bytes.isEmpty, let text = decodeRawDetail(bytes),
                isRawDetailWellFormed(text) {
                 s += text
                 if !text.hasSuffix("\n") { s += "\n" }
@@ -726,23 +726,6 @@ public class CotXmlBuilder {
         let g = (argb >> 8) & 0xFF
         let b = argb & 0xFF
         return String(format: "%02x%02x%02x%02x", a, b, g, r)
-    }
-
-    /// Whether stored `raw_detail` bytes hold up as the inner content of the
-    /// single `<detail>` element this builder is filling in.
-    ///
-    /// Well-formed CoT escapes a literal `<` as `&lt;`, so that inner content
-    /// can never legitimately carry an `<event>` or `<detail>` tag token. When
-    /// one shows up the fragment is malformed, and echoing it back verbatim
-    /// would unbalance the enclosing `<detail>`/`<event>` wrapper — the result
-    /// is a document the receiver can no longer read as one event. Leaving
-    /// such a fragment out keeps the rebuilt document well formed.
-    private func isRawDetailWellFormed(_ text: String) -> Bool {
-        let lowered = text.lowercased()
-        return !lowered.contains("<event")
-            && !lowered.contains("</event")
-            && !lowered.contains("<detail")
-            && !lowered.contains("</detail")
     }
 
     private func esc(_ s: String) -> String {

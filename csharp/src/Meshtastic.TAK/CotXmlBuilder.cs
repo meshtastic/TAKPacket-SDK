@@ -112,28 +112,6 @@ public class CotXmlBuilder
 
     private static string Esc(string s) => System.Security.SecurityElement.Escape(s) ?? s;
 
-    /// <summary>
-    /// True when decoded raw-detail text may be re-emitted verbatim as the
-    /// inner content of the one <c>&lt;detail&gt;</c> element being built.
-    /// </summary>
-    /// <remarks>
-    /// Well-formed CoT escapes a literal '&lt;' as <c>&amp;lt;</c>, so this
-    /// inner content can never legitimately carry an <c>&lt;event&gt;</c> or
-    /// <c>&lt;detail&gt;</c> tag token. A fragment that does is malformed:
-    /// re-emitting it verbatim would unbalance the enclosing
-    /// <c>&lt;detail&gt;</c>/<c>&lt;event&gt;</c> wrapper and hand the receiver
-    /// a document it can't parse as a single event. Dropping such a fragment
-    /// keeps the rebuilt document well-formed.
-    /// </remarks>
-    private static bool IsRawDetailWellFormed(string text)
-    {
-        var lower = text.ToLowerInvariant();
-        return !lower.Contains("<event")
-            && !lower.Contains("</event")
-            && !lower.Contains("<detail")
-            && !lower.Contains("</detail");
-    }
-
     /// <summary>Convert ARGB int to ABGR hex string (KML color format).</summary>
     private static string ArgbToAbgrHex(int argb)
     {
@@ -460,13 +438,13 @@ public class CotXmlBuilder
                 // the inner content of <detail>.  No re-escaping — bytes
                 // pass through so the receiver round trip stays byte-exact
                 // with the source XML.  A fragment that fails
-                // IsRawDetailWellFormed can't be inner content of a single
+                // RawDetailGuard can't be inner content of a single
                 // <detail>, so it is skipped rather than emitted; every other
                 // part of the event is still built as usual.
                 if (pkt.RawDetail.Length > 0)
                 {
-                    var text = pkt.RawDetail.ToStringUtf8();
-                    if (text.Length > 0 && IsRawDetailWellFormed(text))
+                    var text = RawDetailGuard.Decode(pkt.RawDetail.ToByteArray());
+                    if (text.Length > 0 && RawDetailGuard.IsWellFormed(text))
                     {
                         sb.Append(text);
                         if (!text.EndsWith('\n')) sb.AppendLine();

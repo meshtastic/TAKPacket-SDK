@@ -32,14 +32,16 @@ fun generateEmbeddedDictionaries(
 }
 
 /**
- * Inlines the shared CoT XML fixtures, their golden wire frames and their intermediate `.pb` bytes into test as an
- * `InlinedFixtures` object, for the targets that cannot read `testdata/` off the filesystem. It only reads `testdata/`.
+ * Inlines the shared CoT XML fixtures, their golden wire frames, their intermediate `.pb` bytes and the raw-detail
+ * cases into test as an `InlinedFixtures` object, for the targets that cannot read `testdata/` off the filesystem. It
+ * only reads `testdata/`.
  */
 @TaskAction
 fun generateInlinedFixtures(
     @Input cotXml: Path,
     @Input golden: Path,
     @Input protobuf: Path,
+    @Input rawDetail: Path,
     @Output outputDir: Path,
 ) {
     val encoder = Base64.getEncoder()
@@ -47,7 +49,10 @@ fun generateInlinedFixtures(
     val frames = filesWith(golden, "bin").associate { it.nameWithoutExtension to encoder.encodeToString(it.readBytes()) }.toSortedMap()
     val pb = filesWith(protobuf, "pb").associate { it.nameWithoutExtension to encoder.encodeToString(it.readBytes()) }.toSortedMap()
     val pkgDir = (outputDir / "org/meshtastic/tak").also { it.createDirectories() }
-    (pkgDir / "InlinedFixtures.kt").writeText(renderInlinedFixtures(xml, frames, pb))
+    val accept = filesWith(rawDetail / "accept", "xml").associate { it.nameWithoutExtension to encoder.encodeToString(it.readBytes()) }
+    val reject = filesWith(rawDetail / "reject", "xml").associate { it.nameWithoutExtension to encoder.encodeToString(it.readBytes()) }
+    val rendered = renderInlinedFixtures(xml, frames, pb, accept.toSortedMap(), reject.toSortedMap())
+    (pkgDir / "InlinedFixtures.kt").writeText(rendered)
 }
 
 private fun filesWith(
@@ -100,6 +105,8 @@ internal fun renderInlinedFixtures(
     xml: Map<String, String>,
     frames: Map<String, String>,
     pb: Map<String, String>,
+    rawDetailAccept: Map<String, String>,
+    rawDetailReject: Map<String, String>,
 ): String {
     // Raw triple-quoted string; `$` is escaped so a future fixture cannot interpolate.
     fun kotlinString(s: String): String = "\"\"\"" + s.replace("\$", "\${'$'}") + "\"\"\""
@@ -164,6 +171,19 @@ internal fun renderInlinedFixtures(
         append("    val protobuf: Map<String, ByteArray> by lazy {\n")
         append("        protobufB64.mapValues { (_, b64) -> Base64.decode(b64) }\n")
         append("    }\n\n")
+
+        listOf("rawDetailAccept" to rawDetailAccept, "rawDetailReject" to rawDetailReject).forEach { (property, cases) ->
+            append("    /** testdata/raw_detail case name -> fragment bytes, Base64. */\n")
+            append("    val ").append(property).append(": Map<String, String> = mapOf(\n")
+            cases.forEach { (name, b64) ->
+                append("        \"")
+                    .append(name)
+                    .append("\" to \"")
+                    .append(b64)
+                    .append("\",\n")
+            }
+            append("    )\n\n")
+        }
 
         append("    /** Sorted fixture names (every fixture has xml + golden + protobuf). */\n")
         append("    val names: List<String> = xml.keys.sorted()\n")
