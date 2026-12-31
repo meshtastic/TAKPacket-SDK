@@ -1,1 +1,4 @@
 kotlin/kotlin.bat text eol=crlf
+
+# Test cases are compared byte for byte.
+testdata/raw_detail/** -text

@@ -22,6 +22,7 @@ testdata/
   sanitizer/         CotMeshSanitizer input/output pairs (outputs Kotlin-generated, CotMeshSanitizerTest; verified every run, regenerate with REGENERATE_SANITIZER_GOLDENS=1)
   malformed/         malformed input test files
   route_package/     expected RouteDataPackage text for protobuf/route_3wp.pb (hand-written; Kotlin and Swift assert it)
+  raw_detail/        raw-detail fragments every binding's CotXmlBuilder must emit verbatim (accept/) or drop (reject/), one per file
   compression-report.md   Auto-generated size report
 kotlin/              Canonical implementation (Kotlin Toolchain project; full KMP: jvm + js + wasmJs + wasmWasi + 9 native — consumes published org.meshtastic:protobufs)
 swift/               Swift Package (SwiftProtobuf + CZstd)

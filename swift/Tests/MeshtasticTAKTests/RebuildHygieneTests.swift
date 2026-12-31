@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
 @testable import MeshtasticTAK
 
 /// Locks two rebuild invariants: the XML `CotXmlBuilder` emits always parses
@@ -106,5 +109,48 @@ final class RebuildHygieneTests: XCTestCase {
 
         XCTAssertEqual(packet.callsign, "ALPHA-1", "callsign still parses")
         XCTAssertTrue(packet.endpoint.isEmpty, "a contact endpoint must never be stored on the packet")
+    }
+
+    /// Shared by all five bindings: one raw-detail fragment per file, byte for byte.
+    private func rawDetailCases(_ kind: String) throws -> [(name: String, raw: Data)] {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        let dir = root.appendingPathComponent("testdata/raw_detail/\(kind)")
+        let names = try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted()
+        XCTAssertFalse(names.isEmpty, "no \(kind) cases")
+        return try names.map { ($0, try Data(contentsOf: dir.appendingPathComponent($0))) }
+    }
+
+    private func buildRawDetail(_ raw: Data) -> String {
+        var packet = basePacket()
+        packet.rawDetail = raw
+        return builder.build(packet)
+    }
+
+    private func withoutTimes(_ xml: String) -> String {
+        xml.replacingOccurrences(of: " (time|start|stale)=\"[^\"]*\"", with: "", options: .regularExpression)
+    }
+
+    private func parses(_ xml: String) -> Bool {
+        let xmlParser = XMLParser(data: Data(xml.utf8))
+        xmlParser.shouldProcessNamespaces = true
+        return xmlParser.parse()
+    }
+
+    func testWellFormedRawDetailIsEmittedVerbatim() throws {
+        for (name, raw) in try rawDetailCases("accept") {
+            let xml = buildRawDetail(raw)
+            XCTAssertNotNil(Data(xml.utf8).range(of: raw), "\(name) must be emitted byte for byte")
+            XCTAssertTrue(parses(xml), "\(name) must leave the document parseable")
+        }
+    }
+
+    func testMalformedRawDetailIsDropped() throws {
+        let empty = withoutTimes(buildRawDetail(Data()))
+        for (name, raw) in try rawDetailCases("reject") {
+            let xml = buildRawDetail(raw)
+            XCTAssertEqual(withoutTimes(xml), empty, "\(name) must be dropped")
+            XCTAssertTrue(parses(xml), "\(name) must leave the document parseable")
+        }
     }
 }

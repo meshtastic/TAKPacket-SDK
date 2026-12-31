@@ -1,7 +1,23 @@
 import { describe, it, expect } from "vitest";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { parseCotXml } from "../src/CotXmlParser.js";
 import { buildCotXml } from "../src/CotXmlBuilder.js";
 import type { TAKPacketV2 } from "../src/types.js";
+
+// Shared by all five bindings: one raw-detail fragment per file, byte for byte.
+const RAW_DETAIL_CASES = path.resolve(__dirname, "../../testdata/raw_detail");
+
+function rawDetailCases(kind: "accept" | "reject"): [string, Buffer][] {
+  const dir = path.join(RAW_DETAIL_CASES, kind);
+  return fs.readdirSync(dir).sort().map((file) => [file, fs.readFileSync(path.join(dir, file))]);
+}
+
+function buildRawDetail(rawDetail: Buffer): string {
+  return buildCotXml({ uid: "ALPHA-1", callsign: "ALPHA-1", latitudeI: 388895000, longitudeI: -770353000, rawDetail });
+}
+
+const withoutTimes = (xml: string) => xml.replace(/ (time|start|stale)="[^"]*"/g, "");
 
 /**
  * Locks two rebuild invariants:
@@ -119,5 +135,13 @@ describe("RebuildHygiene", () => {
 
     expect(packet.callsign).toBe("ALPHA-1");
     expect(packet.endpoint ?? "").toBe("");
+  });
+
+  it.each(rawDetailCases("accept"))("emits well-formed raw detail verbatim: %s", (_name, raw) => {
+    expect(buildRawDetail(raw)).toContain(raw.toString("utf-8"));
+  });
+
+  it.each(rawDetailCases("reject"))("drops malformed raw detail: %s", (_name, raw) => {
+    expect(withoutTimes(buildRawDetail(raw))).toBe(withoutTimes(buildRawDetail(Buffer.alloc(0))));
   });
 });

@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Locks two rebuild invariants of [CotXmlBuilder] / [CotXmlParser]:
@@ -188,5 +190,46 @@ class RebuildHygieneTest {
             packet.endpoint,
             "a concrete endpoint is unreachable across the mesh — the parser must not store it",
         )
+    }
+
+    private fun rawDetailCases(kind: String): List<File> {
+        val files = File("../../testdata/raw_detail/$kind").listFiles().orEmpty().sortedBy { it.name }
+        assertTrue(files.isNotEmpty(), "no $kind cases")
+        return files
+    }
+
+    private fun buildRawDetail(bytes: ByteArray): String = builder.build(rawDetailPacket("").copy(payload = TakPacketV2Data.Payload.RawDetail(bytes)))
+
+    private fun withoutTimes(xml: String): String = xml.replace(Regex(""" (time|start|stale)="[^"]*""""), "")
+
+    private fun parse(xml: String) {
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        factory.newDocumentBuilder().parse(xml.byteInputStream())
+    }
+
+    @Test
+    fun `well-formed raw detail is emitted verbatim`() {
+        val dropped =
+            rawDetailCases("accept").filterNot { case ->
+                val bytes = case.readBytes()
+                val rebuilt = buildRawDetail(bytes)
+                parse(rebuilt)
+                bytes.decodeToString() in rebuilt
+            }
+
+        assertEquals(emptyList<String>(), dropped.map { it.name })
+    }
+
+    @Test
+    fun `malformed raw detail is dropped`() {
+        val empty = withoutTimes(buildRawDetail(ByteArray(0)))
+        parse(empty)
+
+        val kept =
+            rawDetailCases("reject").filter { case ->
+                withoutTimes(buildRawDetail(case.readBytes())) != empty
+            }
+
+        assertEquals(emptyList<String>(), kept.map { it.name })
     }
 }

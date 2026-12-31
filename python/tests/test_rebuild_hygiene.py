@@ -12,11 +12,22 @@ Two invariants are locked here:
    the builder always emits the "reply via this server" constant even when a
    packet from an older sender still carries a concrete host.
 """
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
 from meshtastic_tak import CotXmlParser, CotXmlBuilder, atak_pb2
 from meshtastic_tak.cot_type_mapper import *
 
 parser = CotXmlParser()
 builder = CotXmlBuilder()
+
+# Shared by all five bindings: one raw-detail fragment per file, byte for byte.
+RAW_DETAIL_CASES = Path(__file__).resolve().parents[2] / "testdata" / "raw_detail"
+ACCEPTED = sorted((RAW_DETAIL_CASES / "accept").glob("*.xml"))
+REJECTED = sorted((RAW_DETAIL_CASES / "reject").glob("*.xml"))
 
 CONTACT_WITH_HOST_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <event version="2.0" uid="6B0F1D2E-5A44-4C31-9E77-2B7C4D9E1F3A" type="a-f-G-U-C" time="2026-03-15T14:22:10Z" start="2026-03-15T14:22:10Z" stale="2026-03-15T14:27:10Z" how="m-g">
@@ -115,3 +126,35 @@ def test_parser_never_stores_a_contact_endpoint():
 
     assert pkt.callsign == "ALPHA-1"
     assert pkt.endpoint == "", "contact endpoint must never reach the wire"
+
+
+def _build_raw_detail(raw):
+    pkt = _pli_packet()
+    pkt.raw_detail = raw
+    return builder.build(pkt)
+
+
+def _without_times(xml):
+    return re.sub(r' (time|start|stale)="[^"]*"', "", xml)
+
+
+def test_raw_detail_cases_are_found():
+    assert ACCEPTED and REJECTED
+
+
+@pytest.mark.parametrize("case", ACCEPTED, ids=lambda p: p.stem)
+def test_well_formed_raw_detail_is_emitted_verbatim(case):
+    raw = case.read_bytes()
+
+    xml = _build_raw_detail(raw)
+
+    assert raw.decode("utf-8") in xml
+    ET.fromstring(xml)
+
+
+@pytest.mark.parametrize("case", REJECTED, ids=lambda p: p.stem)
+def test_malformed_raw_detail_is_dropped(case):
+    xml = _build_raw_detail(case.read_bytes())
+
+    assert _without_times(xml) == _without_times(_build_raw_detail(b""))
+    ET.fromstring(xml)
