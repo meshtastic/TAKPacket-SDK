@@ -941,7 +941,8 @@ Decoded packet
     ↓ RouteDataPackage.build()
 {fileName}              ← a .zip, written by the caller
 ├── route.kml           ← KML LineString with lon,lat,0 coordinates
-└── manifest.xml        ← MissionPackageManifest v2
+└── MANIFEST/
+    └── manifest.xml    ← MissionPackageManifest v2, the path ATAK reads it from
 ```
 
 ## Supported Platforms

@@ -24,7 +24,7 @@ public enum RouteDataPackage {
     public static let kmlEntryName = "route.kml"
 
     /// The zip entry holding ``RoutePackage/manifest``.
-    public static let manifestEntryName = "manifest.xml"
+    public static let manifestEntryName = "MANIFEST/manifest.xml"
 
     /// The most waypoints a route can have and still get a package.
     public static let maxWaypoints = 64

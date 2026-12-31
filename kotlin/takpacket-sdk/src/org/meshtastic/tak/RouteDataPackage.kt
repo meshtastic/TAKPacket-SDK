@@ -32,7 +32,7 @@ public object RouteDataPackage {
     public const val KML_ENTRY_NAME: String = "route.kml"
 
     /** The zip entry holding [RoutePackage.manifest]. */
-    public const val MANIFEST_ENTRY_NAME: String = "manifest.xml"
+    public const val MANIFEST_ENTRY_NAME: String = "MANIFEST/manifest.xml"
 
     /** The most waypoints a route can have and still get a package. */
     public const val MAX_WAYPOINTS: Int = CotXmlParser.MAX_ROUTE_LINKS_LARGE
