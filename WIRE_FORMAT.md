@@ -273,7 +273,7 @@ A detection that is not an aircraft track is compressed with the non-aircraft di
 
 On the wire, every binding keeps `uas_id` only for `Kind_Uas` and cuts it to 20 bytes, in what it sends and what it receives, as the XML does.
 
-Kotlin builds on a published `org.meshtastic:protobufs` that predates `TAKDetection`, so it writes the field itself, as an unknown field after every other field, and reads it from the packet's bytes. Its bytes match the protoc-based bindings', and so does its reading: repeated tag 47 messages merge, and a field in the wrong wire type is skipped.
+Kotlin writes the field itself rather than through Wire's generated type, as an unknown field after every other field, and reads it from the packet's bytes; the generated decoder is given the packet without tag 47. Its bytes match the protoc-based bindings', and so does its reading: repeated tag 47 messages merge, and a field in the wrong wire type is skipped.
 
 Firmware never reads the field: `atak.options` marks it `FT_IGNORE`, so the stack-allocated nanopb `TAKPacketV2` does not grow.
 

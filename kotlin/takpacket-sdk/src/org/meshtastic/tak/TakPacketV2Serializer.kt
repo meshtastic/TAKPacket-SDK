@@ -430,8 +430,8 @@ public object TakPacketV2Serializer {
                     // the source packet had no <environment> / <sensor> element).
                     wb.environment = environmentField
                     wb.sensor_fov = sensorFovField
-                    // Field 47 has no generated type in the protobufs this builds on;
-                    // DetectionWire writes it, and unknown fields go out after the rest.
+                    // DetectionWire writes field 47 rather than the generated type, as an
+                    // unknown field: those go out after the rest, where tag order puts 47.
                     data.detection?.let {
                         wb.addUnknownField(DetectionWire.TAG, FieldEncoding.LENGTH_DELIMITED, DetectionWire.encode(it))
                     }
@@ -471,7 +471,8 @@ public object TakPacketV2Serializer {
      * @param bytes the decompressed protobuf bytes (as produced by [TakCompressor.decompress]).
      */
     public fun deserialize(bytes: ByteArray): TakPacketV2Data {
-        val proto = TAKPacketV2.ADAPTER.decode(bytes)
+        // DetectionWire reads tag 47 from the bytes, so the generated decoder never sees it.
+        val proto = TAKPacketV2.ADAPTER.decode(DetectionWire.withoutDetection(bytes))
 
         // Oneof payload_variant is flattened by boxOneOfsMinSize = 5000, so each
         // case is a nullable top-level property. Exactly one is non-null (or

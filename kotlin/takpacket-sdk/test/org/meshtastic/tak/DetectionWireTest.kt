@@ -16,7 +16,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * [DetectionWire], which writes and reads `TAKPacketV2.detection` (tag 47) without a generated
+ * [DetectionWire], which writes and reads `TAKPacketV2.detection` (tag 47) without the generated
  * type. The expected bytes are protoc's for the same `TAKDetection`.
  */
 class DetectionWireTest {
@@ -109,6 +109,21 @@ class DetectionWireTest {
         assertEquals(DetectionData(state = State.Active), deserialize(field47("1a01572002") + serialize(packet(null))).detection)
         // Tag 47 as a varint, key (47 << 3) | 0 = 376 (f8 02), is no TAKDetection; protoc skips it too.
         assertNull(deserialize("f80205".decodeHex().toByteArray() + serialize(packet(null))).detection)
+    }
+
+    @Test
+    fun aDetectionTheGeneratedDecoderRefusesLeavesThePacketReadable() {
+        // uas_id (tag 10) as a varint, key (10 << 3) | 0 = 80 (50): skipped, and the kind before it kept.
+        val nested = deserialize(field47("08015005") + serialize(packet(null)))
+        assertEquals(DetectionData(kind = Kind.Uas), nested.detection)
+        assertEquals("UAS-1", nested.callsign)
+        // Tag 47 as a varint takes nothing from the fields before it or after it.
+        val plain = serialize(packet(null))
+        val varint47 = "f80205".decodeHex().toByteArray()
+        for (around in listOf(plain + varint47, varint47 + plain)) {
+            assertEquals("UAS-1", deserialize(around).callsign)
+            assertEquals("2f6d3b8e-5a41-4c1f-9e07-6b2d8c4a1f35", deserialize(around).uid)
+        }
     }
 
     @Test
