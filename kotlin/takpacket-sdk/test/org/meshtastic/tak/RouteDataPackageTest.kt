@@ -45,7 +45,8 @@ class RouteDataPackageTest {
         val pkg = packageOf(routePacket(uid = "../../up"))
 
         assertEquals("_.._up-29b18949.zip", pkg.fileName)
-        assertContains(pkg.manifest, """zipEntry="route.kml"""")
+        assertEquals("_.._up-29b18949.kml", pkg.kmlEntryName)
+        assertContains(pkg.manifest, """zipEntry="_.._up-29b18949.kml"""")
         assertContains(pkg.manifest, """value="Meshtastic Route.29b18949100a81be217adc74458a59ad"""")
         assertFalse(pkg.manifest.contains("../"))
     }
@@ -54,6 +55,15 @@ class RouteDataPackageTest {
     fun `uids that clean to the same text get different files`() {
         assertEquals("a_b-c14cddc0.zip", packageOf(routePacket(uid = "a/b")).fileName)
         assertEquals("a_b-648fa9b3.zip", packageOf(routePacket(uid = "a_b")).fileName)
+        assertEquals("a_b-c14cddc0.kml", packageOf(routePacket(uid = "a/b")).kmlEntryName)
+        assertEquals("a_b-648fa9b3.kml", packageOf(routePacket(uid = "a_b")).kmlEntryName)
+    }
+
+    @Test
+    fun `the kml entry name never holds a path separator`() {
+        val name = packageOf(routePacket(uid = "/a\\b/..\\c/")).kmlEntryName
+
+        assertFalse(name.any { it == '/' || it == '\\' }, name)
     }
 
     @Test

@@ -294,6 +294,8 @@ final class org.meshtastic.tak/RoutePackage { // org.meshtastic.tak/RoutePackage
         final fun <get-fileName>(): kotlin/String // org.meshtastic.tak/RoutePackage.fileName.<get-fileName>|<get-fileName>(){}[0]
     final val kml // org.meshtastic.tak/RoutePackage.kml|{}kml[0]
         final fun <get-kml>(): kotlin/String // org.meshtastic.tak/RoutePackage.kml.<get-kml>|<get-kml>(){}[0]
+    final val kmlEntryName // org.meshtastic.tak/RoutePackage.kmlEntryName|{}kmlEntryName[0]
+        final fun <get-kmlEntryName>(): kotlin/String // org.meshtastic.tak/RoutePackage.kmlEntryName.<get-kmlEntryName>|<get-kmlEntryName>(){}[0]
     final val manifest // org.meshtastic.tak/RoutePackage.manifest|{}manifest[0]
         final fun <get-manifest>(): kotlin/String // org.meshtastic.tak/RoutePackage.manifest.<get-manifest>|<get-manifest>(){}[0]
 }
@@ -1854,8 +1856,6 @@ final object org.meshtastic.tak/NoOpLogger : org.meshtastic.tak/Logger { // org.
 }
 
 final object org.meshtastic.tak/RouteDataPackage { // org.meshtastic.tak/RouteDataPackage|null[0]
-    final const val KML_ENTRY_NAME // org.meshtastic.tak/RouteDataPackage.KML_ENTRY_NAME|{}KML_ENTRY_NAME[0]
-        final fun <get-KML_ENTRY_NAME>(): kotlin/String // org.meshtastic.tak/RouteDataPackage.KML_ENTRY_NAME.<get-KML_ENTRY_NAME>|<get-KML_ENTRY_NAME>(){}[0]
     final const val MANIFEST_ENTRY_NAME // org.meshtastic.tak/RouteDataPackage.MANIFEST_ENTRY_NAME|{}MANIFEST_ENTRY_NAME[0]
         final fun <get-MANIFEST_ENTRY_NAME>(): kotlin/String // org.meshtastic.tak/RouteDataPackage.MANIFEST_ENTRY_NAME.<get-MANIFEST_ENTRY_NAME>|<get-MANIFEST_ENTRY_NAME>(){}[0]
     final const val MAX_WAYPOINTS // org.meshtastic.tak/RouteDataPackage.MAX_WAYPOINTS|{}MAX_WAYPOINTS[0]

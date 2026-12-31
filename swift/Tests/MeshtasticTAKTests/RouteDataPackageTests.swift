@@ -78,7 +78,8 @@ struct RouteDataPackageTests {
         let pkg = try packageOf(routePacket(uid: "../../up"))
 
         #expect(pkg.fileName == "_.._up-29b18949.zip")
-        #expect(contains(pkg.manifest, #"zipEntry="route.kml""#))
+        #expect(pkg.kmlEntryName == "_.._up-29b18949.kml")
+        #expect(contains(pkg.manifest, #"zipEntry="_.._up-29b18949.kml""#))
         #expect(contains(pkg.manifest, #"value="Meshtastic Route.29b18949100a81be217adc74458a59ad""#))
         #expect(!contains(pkg.manifest, "../"))
     }
@@ -87,6 +88,15 @@ struct RouteDataPackageTests {
     func collidingUids() throws {
         #expect(try packageOf(routePacket(uid: "a/b")).fileName == "a_b-c14cddc0.zip")
         #expect(try packageOf(routePacket(uid: "a_b")).fileName == "a_b-648fa9b3.zip")
+        #expect(try packageOf(routePacket(uid: "a/b")).kmlEntryName == "a_b-c14cddc0.kml")
+        #expect(try packageOf(routePacket(uid: "a_b")).kmlEntryName == "a_b-648fa9b3.kml")
+    }
+
+    @Test("the KML entry name never holds a path separator")
+    func entryNameSeparators() throws {
+        let name = try packageOf(routePacket(uid: "/a\\b/..\\c/")).kmlEntryName
+
+        #expect(!name.unicodeScalars.contains { $0 == "/" || $0 == "\\" }, "\(name)")
     }
 
     @Test("dots at the ends of a uid are dropped from the file name")
@@ -288,6 +298,7 @@ struct RouteDataPackageTests {
         let golden = TestFixtures.testDataDir.appendingPathComponent("route_package")
 
         #expect(pkg.fileName == "a3f58c21-91e4-4b76-8d5f-6291704835ab-73406815.zip")
+        #expect(pkg.kmlEntryName == "a3f58c21-91e4-4b76-8d5f-6291704835ab-73406815.kml")
         #expect(utf8(pkg.kml) == Array(try Data(contentsOf: golden.appendingPathComponent("route_3wp.kml"))))
         #expect(
             utf8(pkg.manifest)

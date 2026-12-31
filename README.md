@@ -939,8 +939,8 @@ Route over LoRa mesh
     ↓ TakCompressor.decompress()
 Decoded packet
     ↓ RouteDataPackage.build()
-{fileName}              ← a .zip, written by the caller
-├── route.kml           ← KML LineString with lon,lat,0 coordinates
+{stem}.zip              ← fileName, written by the caller
+├── {stem}.kml          ← KML LineString with lon,lat,0 coordinates
 └── MANIFEST/
     └── manifest.xml    ← MissionPackageManifest v2, the path ATAK reads it from
 ```

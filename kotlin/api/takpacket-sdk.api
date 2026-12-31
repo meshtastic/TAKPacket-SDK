@@ -358,7 +358,6 @@ public final class org/meshtastic/tak/NoOpLogger : org/meshtastic/tak/Logger {
 
 public final class org/meshtastic/tak/RouteDataPackage {
 	public static final field INSTANCE Lorg/meshtastic/tak/RouteDataPackage;
-	public static final field KML_ENTRY_NAME Ljava/lang/String;
 	public static final field MANIFEST_ENTRY_NAME Ljava/lang/String;
 	public static final field MAX_WAYPOINTS I
 	public final fun build (Lorg/meshtastic/tak/TakPacketV2Data;)Lorg/meshtastic/tak/RoutePackage;
@@ -367,6 +366,7 @@ public final class org/meshtastic/tak/RouteDataPackage {
 public final class org/meshtastic/tak/RoutePackage {
 	public final fun getFileName ()Ljava/lang/String;
 	public final fun getKml ()Ljava/lang/String;
+	public final fun getKmlEntryName ()Ljava/lang/String;
 	public final fun getManifest ()Ljava/lang/String;
 }
 

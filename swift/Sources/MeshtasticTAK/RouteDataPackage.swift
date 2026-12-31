@@ -1,10 +1,13 @@
 /// The text of an ATAK-importable data package for one route.
 ///
-/// Zip ``kml`` as ``RouteDataPackage/kmlEntryName`` and ``manifest`` as
+/// Zip ``kml`` as ``kmlEntryName`` and ``manifest`` as
 /// ``RouteDataPackage/manifestEntryName``, both UTF-8, and save the zip as ``fileName``.
 public struct RoutePackage: Equatable, Sendable {
     /// A `.zip` name that is safe to use as a single path component.
     public let fileName: String
+    /// The zip entry for ``kml``. ATAK stores the KML under this name, so it is
+    /// unique to the route.
+    public let kmlEntryName: String
     /// The route as a KML LineString.
     public let kml: String
     /// The MissionPackageManifest v2 document.
@@ -17,12 +20,9 @@ public struct RoutePackage: Equatable, Sendable {
 /// route reaches it only as a file the user imports.
 ///
 /// The package is built from the decoded packet, never from CoT XML. Its
-/// coordinates are the packet's integers, its names are constants or hashes, and
+/// coordinates are the packet's integers, its names are constants, the cleaned uid and hashes, and
 /// the only sender text in it is the route name.
 public enum RouteDataPackage {
-    /// The zip entry holding ``RoutePackage/kml``.
-    public static let kmlEntryName = "route.kml"
-
     /// The zip entry holding ``RoutePackage/manifest``.
     public static let manifestEntryName = "MANIFEST/manifest.xml"
 
@@ -69,10 +69,17 @@ public enum RouteDataPackage {
 
         let name = xmlEscaped(routeName(packet.callsign, truncated: route.truncated))
         let uidHash = PortableSHA256.hex(Array(packet.uid.utf8))
+        let stem = "\(fileStem(packet.uid))-\(uidHash.prefix(fileHashLength))"
+        let kmlEntryName = "\(stem).kml"
         return RoutePackage(
-            fileName: "\(fileStem(packet.uid))-\(uidHash.prefix(fileHashLength)).zip",
+            fileName: "\(stem).zip",
+            kmlEntryName: kmlEntryName,
             kml: kml(name, waypoints),
-            manifest: manifest(name, uidHash: String(uidHash.prefix(manifestHashLength)))
+            manifest: manifest(
+                name,
+                uidHash: String(uidHash.prefix(manifestHashLength)),
+                kmlEntryName: kmlEntryName
+            )
         )
     }
 
@@ -102,7 +109,7 @@ public enum RouteDataPackage {
         return lines.joined(separator: "\n")
     }
 
-    private static func manifest(_ name: String, uidHash: String) -> String {
+    private static func manifest(_ name: String, uidHash: String, kmlEntryName: String) -> String {
         [
             #"<MissionPackageManifest version="2">"#,
             "  <Configuration>",

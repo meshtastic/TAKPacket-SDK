@@ -5,15 +5,17 @@ import okio.ByteString.Companion.encodeUtf8
 /**
  * The text of an ATAK-importable data package for one route.
  *
- * Zip [kml] as [RouteDataPackage.KML_ENTRY_NAME] and [manifest] as [RouteDataPackage.MANIFEST_ENTRY_NAME],
+ * Zip [kml] as [kmlEntryName] and [manifest] as [RouteDataPackage.MANIFEST_ENTRY_NAME],
  * both UTF-8, and save the zip as [fileName].
  *
  * @property fileName a `.zip` name that is safe to use as a single path component.
+ * @property kmlEntryName the zip entry for [kml]. ATAK stores the KML under this name, so it is unique to the route.
  * @property kml the route as a KML LineString.
  * @property manifest the MissionPackageManifest v2 document.
  */
 public class RoutePackage internal constructor(
     public val fileName: String,
+    public val kmlEntryName: String,
     public val kml: String,
     public val manifest: String,
 )
@@ -25,12 +27,9 @@ public class RoutePackage internal constructor(
  * user imports.
  *
  * The package is built from the decoded packet, never from CoT XML. Its coordinates are the packet's integers, its
- * names are constants or hashes, and the only sender text in it is the route name.
+ * names are constants, the cleaned uid and hashes, and the only sender text in it is the route name.
  */
 public object RouteDataPackage {
-    /** The zip entry holding [RoutePackage.kml]. */
-    public const val KML_ENTRY_NAME: String = "route.kml"
-
     /** The zip entry holding [RoutePackage.manifest]. */
     public const val MANIFEST_ENTRY_NAME: String = "MANIFEST/manifest.xml"
 
@@ -82,10 +81,13 @@ public object RouteDataPackage {
                 .trim('.')
                 .take(MAX_FILE_STEM_LENGTH)
                 .ifEmpty { "route" }
+        val stem = "$fileStem-${uidHash.take(FILE_HASH_LENGTH)}"
+        val kmlEntryName = "$stem.kml"
         return RoutePackage(
-            fileName = "$fileStem-${uidHash.take(FILE_HASH_LENGTH)}.zip",
+            fileName = "$stem.zip",
+            kmlEntryName = kmlEntryName,
             kml = kml(name, route.links),
-            manifest = manifest(name, uidHash.take(MANIFEST_HASH_LENGTH)),
+            manifest = manifest(name, uidHash.take(MANIFEST_HASH_LENGTH), kmlEntryName),
         )
     }
 
@@ -119,6 +121,7 @@ public object RouteDataPackage {
     private fun manifest(
         name: String,
         uidHash: String,
+        kmlEntryName: String,
     ): String =
         buildString {
             appendLine("""<MissionPackageManifest version="2">""")
@@ -128,7 +131,7 @@ public object RouteDataPackage {
             appendLine("""    <Parameter name="onReceiveDelete" value="true"/>""")
             appendLine("  </Configuration>")
             appendLine("  <Contents>")
-            appendLine("""    <Content ignore="false" zipEntry="$KML_ENTRY_NAME"/>""")
+            appendLine("""    <Content ignore="false" zipEntry="$kmlEntryName"/>""")
             appendLine("  </Contents>")
             append("</MissionPackageManifest>")
         }
