@@ -33,24 +33,33 @@ class RouteDataPackageTest {
 
     private fun packageOf(packet: TakPacketV2Data) = assertNotNull(RouteDataPackage.build(packet))
 
-    private fun nameOf(callsign: String) = packageOf(routePacket(callsign = callsign)).kml.substringAfter("<name>").substringBefore("</name>")
+    private fun nameOf(callsign: String): String {
+        val kml = packageOf(routePacket(callsign = callsign)).kml
+        return kml.substringAfter("<name>").substringBefore("</name>")
+    }
 
     // Hashes below are `printf '<uid>' | sha256sum`.
 
     @Test
     fun `a uid holding a path names neither the entry nor the manifest`() {
-        val pkg = packageOf(routePacket(uid = "../../evil"))
+        val pkg = packageOf(routePacket(uid = "../../up"))
 
-        assertEquals("_.._evil-0fbfd372.zip", pkg.fileName)
+        assertEquals("_.._up-29b18949.zip", pkg.fileName)
         assertContains(pkg.manifest, """zipEntry="route.kml"""")
-        assertContains(pkg.manifest, """value="Meshtastic Route.0fbfd372a48342dc27d6581c1a3f8766"""")
-        assertFalse(pkg.manifest.contains("evil"))
+        assertContains(pkg.manifest, """value="Meshtastic Route.29b18949100a81be217adc74458a59ad"""")
+        assertFalse(pkg.manifest.contains("../"))
     }
 
     @Test
     fun `uids that clean to the same text get different files`() {
         assertEquals("a_b-c14cddc0.zip", packageOf(routePacket(uid = "a/b")).fileName)
         assertEquals("a_b-648fa9b3.zip", packageOf(routePacket(uid = "a_b")).fileName)
+    }
+
+    @Test
+    fun `dots at the ends of a uid are dropped from the file name`() {
+        assertEquals("a-aed2eb3f.zip", packageOf(routePacket(uid = "a..")).fileName)
+        assertEquals("route-ab5df625.zip", packageOf(routePacket(uid = "...")).fileName)
     }
 
     @Test
@@ -89,7 +98,10 @@ class RouteDataPackageTest {
     fun `one waypoint off the globe refuses the route`() {
         val onGlobe = link(0, 0)
 
-        fun build(lastLink: TakPacketV2Data.Payload.Route.Link) = RouteDataPackage.build(routePacket(links = listOf(onGlobe, onGlobe, lastLink)))
+        fun build(lastLink: TakPacketV2Data.Payload.Route.Link): RoutePackage? {
+            val links = listOf(onGlobe, onGlobe, lastLink)
+            return RouteDataPackage.build(routePacket(links = links))
+        }
 
         assertNotNull(build(link(900_000_000, 1_800_000_000)))
         assertNotNull(build(link(-900_000_000, -1_800_000_000)))
@@ -117,6 +129,16 @@ class RouteDataPackageTest {
             listOf("          -74.9999000,40.0001000,0", "          -0.0000005,0.0001000,0"),
             pkg.kml.lines().filter { it.endsWith(",0") },
         )
+    }
+
+    @Test
+    fun `a decoded waypoint across the antimeridian keeps its place`() {
+        val sent =
+            routePacket(links = listOf(link(0, 1_799_000_000), link(0, -1_799_000_000)))
+                .copy(longitudeI = 1_799_000_000)
+        val received = TakPacketV2Serializer.deserialize(TakPacketV2Serializer.serialize(sent))
+
+        assertContains(packageOf(received).kml, "-179.9000000,0.0000000,0")
     }
 
     @Test
@@ -157,7 +179,8 @@ class RouteDataPackageTest {
 
     @Test
     fun `the route name is trimmed of Unicode spaces but not of zero-width ones`() {
-        val spaces = listOf(0x20, 0x00A0, 0x2007, 0x202F, 0x3000).joinToString("") { Char(it).toString() }
+        val codes = listOf(0x20, 0x00A0, 0x1680, 0x2007, 0x2028, 0x2029, 0x202F, 0x3000)
+        val spaces = codes.joinToString("") { Char(it).toString() }
         val zeroWidth = Char(0x200B)
 
         assertEquals("${zeroWidth}Alpha$zeroWidth", nameOf("$spaces${zeroWidth}Alpha$zeroWidth$spaces"))

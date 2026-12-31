@@ -939,7 +939,7 @@ Route over LoRa mesh
     ↓ TakCompressor.decompress()
 Decoded packet
     ↓ RouteDataPackage.build()
-{fileName}.zip          ← zipped by the caller
+{fileName}              ← a .zip, written by the caller
 ├── route.kml           ← KML LineString with lon,lat,0 coordinates
 └── manifest.xml        ← MissionPackageManifest v2
 ```

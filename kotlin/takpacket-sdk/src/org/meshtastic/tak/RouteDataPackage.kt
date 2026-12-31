@@ -12,10 +12,10 @@ import okio.ByteString.Companion.encodeUtf8
  * @property kml the route as a KML LineString.
  * @property manifest the MissionPackageManifest v2 document.
  */
-public data class RoutePackage(
-    val fileName: String,
-    val kml: String,
-    val manifest: String,
+public class RoutePackage internal constructor(
+    public val fileName: String,
+    public val kml: String,
+    public val manifest: String,
 )
 
 /**
@@ -35,7 +35,7 @@ public object RouteDataPackage {
     public const val MANIFEST_ENTRY_NAME: String = "manifest.xml"
 
     /** The most waypoints a route can have and still get a package. */
-    public const val MAX_WAYPOINTS: Int = 64
+    public const val MAX_WAYPOINTS: Int = CotXmlParser.MAX_ROUTE_LINKS_LARGE
 
     private const val MIN_WAYPOINTS = 2
     private const val ROUTE_COT_TYPE = "b-m-r"
@@ -133,7 +133,10 @@ public object RouteDataPackage {
             append("</MissionPackageManifest>")
         }
 
-    private fun TakPacketV2Data.Payload.Route.Link.isOnGlobe(): Boolean = latI in -MAX_LATITUDE_E7..MAX_LATITUDE_E7 && lonI in -MAX_LONGITUDE_E7..MAX_LONGITUDE_E7
+    private fun TakPacketV2Data.Payload.Route.Link.isOnGlobe(): Boolean {
+        val latitudeOk = latI in -MAX_LATITUDE_E7..MAX_LATITUDE_E7
+        return latitudeOk && lonI in -MAX_LONGITUDE_E7..MAX_LONGITUDE_E7
+    }
 
     private fun routeName(
         callsign: String,

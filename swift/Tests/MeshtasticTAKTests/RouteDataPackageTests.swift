@@ -56,27 +56,43 @@ struct RouteDataPackageTests {
 
     @Test("SHA-256 matches the standard vectors")
     func sha256Vectors() {
-        #expect(SHA256.hex([]) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
-        #expect(SHA256.hex(utf8("abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        #expect(PortableSHA256.hex([]) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        #expect(PortableSHA256.hex(utf8("abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
         #expect(
-            SHA256.hex(utf8("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"))
+            PortableSHA256.hex(utf8("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"))
                 == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
+    }
+
+    @Test("SHA-256 handles the longest one-block and a whole-block input")
+    func sha256BlockBoundaries() {
+        #expect(
+            PortableSHA256.hex(utf8(String(repeating: "a", count: 55)))
+                == "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318")
+        #expect(
+            PortableSHA256.hex(utf8(String(repeating: "a", count: 64)))
+                == "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb")
     }
 
     @Test("a uid holding a path names neither the entry nor the manifest")
     func pathUid() throws {
-        let pkg = try packageOf(routePacket(uid: "../../evil"))
+        let pkg = try packageOf(routePacket(uid: "../../up"))
 
-        #expect(pkg.fileName == "_.._evil-0fbfd372.zip")
+        #expect(pkg.fileName == "_.._up-29b18949.zip")
         #expect(contains(pkg.manifest, #"zipEntry="route.kml""#))
-        #expect(contains(pkg.manifest, #"value="Meshtastic Route.0fbfd372a48342dc27d6581c1a3f8766""#))
-        #expect(!contains(pkg.manifest, "evil"))
+        #expect(contains(pkg.manifest, #"value="Meshtastic Route.29b18949100a81be217adc74458a59ad""#))
+        #expect(!contains(pkg.manifest, "../"))
     }
 
     @Test("uids that clean to the same text get different files")
     func collidingUids() throws {
         #expect(try packageOf(routePacket(uid: "a/b")).fileName == "a_b-c14cddc0.zip")
         #expect(try packageOf(routePacket(uid: "a_b")).fileName == "a_b-648fa9b3.zip")
+    }
+
+    @Test("dots at the ends of a uid are dropped from the file name")
+    func dottedUid() throws {
+        #expect(try packageOf(routePacket(uid: "a..")).fileName == "a-aed2eb3f.zip")
+        #expect(try packageOf(routePacket(uid: "...")).fileName == "route-ab5df625.zip")
     }
 
     @Test("an empty uid still gets a named file")
@@ -140,6 +156,14 @@ struct RouteDataPackageTests {
         #expect(contains(pkg.kml, "\n          -75.0000000,40.0000000,0\n          -74.9999000,39.9999000,0\n"))
     }
 
+    @Test("a waypoint across the antimeridian keeps its place")
+    func antimeridian() throws {
+        var packet = routePacket(links: [(0, 0), (0, 696_967_296)])
+        packet.longitudeI = 1_799_000_000
+
+        #expect(contains(try packageOf(packet).kml, "-179.9000000,0.0000000,0"))
+    }
+
     @Test("a delta that overflows 32 bits refuses the route instead of trapping")
     func overflowingDelta() {
         var packet = routePacket(links: [(0, 0), (1, 0)])
@@ -199,7 +223,7 @@ struct RouteDataPackageTests {
 
     @Test("the route name is trimmed of Unicode spaces but not of zero-width ones")
     func trimming() throws {
-        let spaces = "\u{20}\u{A0}\u{2007}\u{202F}\u{3000}"
+        let spaces = "\u{20}\u{A0}\u{1680}\u{2007}\u{2028}\u{2029}\u{202F}\u{3000}"
 
         #expect(try nameOf("\(spaces)\u{200B}Alpha\u{200B}\(spaces)") == utf8("\u{200B}Alpha\u{200B}"))
     }

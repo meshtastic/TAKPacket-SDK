@@ -58,7 +58,7 @@ public enum RouteDataPackage {
               (minWaypoints...maxWaypoints).contains(route.links.count)
         else { return nil }
 
-        // Wrapping, as the Kotlin decoder adds them: a hostile delta must not trap.
+        // The add wraps like the Kotlin decoder's, so a leg across the antimeridian lands on the far side.
         let waypoints = route.links.map { link in
             Waypoint(
                 latI: packet.latitudeI &+ link.point.latDeltaI,
@@ -68,7 +68,7 @@ public enum RouteDataPackage {
         guard waypoints.allSatisfy(\.isOnGlobe) else { return nil }
 
         let name = xmlEscaped(routeName(packet.callsign, truncated: route.truncated))
-        let uidHash = SHA256.hex(Array(packet.uid.utf8))
+        let uidHash = PortableSHA256.hex(Array(packet.uid.utf8))
         return RoutePackage(
             fileName: "\(fileStem(packet.uid))-\(uidHash.prefix(fileHashLength)).zip",
             kml: kml(name, waypoints),
