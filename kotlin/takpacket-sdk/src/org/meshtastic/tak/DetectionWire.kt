@@ -10,21 +10,18 @@ import okio.ByteString.Companion.toByteString
 import org.meshtastic.tak.TakPacketV2Data.DetectionData
 
 /**
- * `TAKPacketV2.detection` (tag 47), a `TAKDetection` message, written and read without a
- * generated type. The published `org.meshtastic:protobufs` this binding builds on predates the
- * message, so [TakPacketV2Serializer] adds the field to the packet as an unknown field and reads
- * it back from the packet's bytes. Both directions follow the protoc runtimes the other bindings
- * use: fields go out in tag order, each left out at its default, and reading merges repeated
- * tag 47 messages and skips a field whose wire type is not its own.
+ * `TAKPacketV2.detection` (tag 47), a `TAKDetection` message, written and read without the
+ * generated type. [TakPacketV2Serializer] adds the field to the packet as an unknown field and
+ * reads it back from the packet's bytes. Both directions follow the protoc runtimes the other
+ * bindings use: fields go out in tag order, each left out at its default, and reading merges
+ * repeated tag 47 messages and skips a field whose wire type is not its own.
  *
- * Reading the packet's bytes rather than the decoded packet's unknown fields keeps working when
- * a consumer's protobufs knows tag 47 and decodes it into a field of its own.
+ * The generated type does neither: it writes the field in declaration order, ahead of `marti`
+ * and the payload, and its decoder fails the packet on a field in another wire type. So the
+ * generated decoder is given the packet [withoutDetection].
  *
  * Both directions keep `uas_id` only for [DetectionData.Kind.Uas], cut to 20 bytes, as the
  * schema says and as the XML does.
- *
- * Once a protobufs release with the message is this binding's floor, the serializer can use the
- * generated type and this object can go.
  */
 internal object DetectionWire {
     /** The tag of `TAKPacketV2.detection`. */
@@ -89,6 +86,15 @@ internal object DetectionWire {
         return if (found) decode(messages.readByteString()) else null
     }
 
+    /**
+     * [packet] without its tag 47 fields, in whatever wire type they come. The other fields keep
+     * their order and values.
+     */
+    fun withoutDetection(packet: ByteArray): ByteArray {
+        val reader = ProtoReader(Buffer().write(packet))
+        return reader.forEachField { tag -> if (tag == TAG) reader.skip() else reader.readUnknownField(tag) }.toByteArray()
+    }
+
     // Each field is read with the adapter generated code uses for its type, and only in its own
     // wire type: one in another is skipped, as the protoc runtimes skip it. An enum value this
     // model lacks falls back to Unspecified, as everywhere in the serializer.
@@ -143,14 +149,17 @@ internal object DetectionWire {
         if (value != 0) ProtoAdapter.UINT32.encodeWithTag(this, tag, value)
     }
 
-    /** Calls [onField] with each field's tag in turn, from one message; it must read or skip the field. */
-    private inline fun ProtoReader.forEachField(onField: (Int) -> Unit) {
+    /**
+     * Calls [onField] with each field's tag in turn, from one message; it must read or skip the
+     * field. Returns the fields it read as unknown, re-encoded in the order they came.
+     */
+    private inline fun ProtoReader.forEachField(onField: (Int) -> Unit): ByteString {
         val token = beginMessage()
         while (true) {
             val tag = nextTag()
             if (tag == -1) break
             onField(tag)
         }
-        endMessageAndGetUnknownFields(token)
+        return endMessageAndGetUnknownFields(token)
     }
 }
