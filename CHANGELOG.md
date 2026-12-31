@@ -8,6 +8,31 @@ One version covers all five bindings, so a release is a single tag and a single 
 
 ## [Unreleased]
 
+## [0.11.5] - 2026-12-31
+
+### Added
+
+- Kotlin and Swift have `RouteDataPackage.build`, which turns a decoded `b-m-r` route into the KML,
+  MissionPackageManifest v2 text, KML entry name and file name of an ATAK-importable data package.
+  Zipping stays with the caller. Python, TypeScript and C# don't have it.
+
+### Fixed
+
+- Kotlin builds on `org.meshtastic:protobufs` 2.8.4, whose `TAKPacketV2` has
+  `detection` (tag 47) as a generated field. `TakPacketV2Serializer.deserialize`
+  no longer fails a whole packet whose tag 47, or a field inside it, is in the
+  wrong wire type when the consumer's protobufs is 2.8.4 or newer: the field is
+  skipped, as the other bindings skip it.
+- All five bindings now emit a `raw_detail` fragment only if it is well-formed XML element
+  content, so a truncated or unbalanced fragment no longer yields an event that will not parse.
+  A fragment that fails is dropped and the rest of the event is built as before. Also dropped:
+  bytes that are not UTF-8, undeclared namespace prefixes, undefined entities, non-ASCII element
+  or attribute names, an `xmlns` value containing `&`, a redeclared `xml` or `xmlns` prefix, one
+  local attribute name under two prefixes, `xml:space` other than `default` or `preserve`,
+  nesting past 32 elements, an element named `event`, and any `</detail` end tag or
+  `<!DOCTYPE`/`<!ENTITY` text, even in a comment. Elements such as `<details/>` and
+  `<eventData/>`, previously dropped, are now kept.
+
 ## [0.11.4] - 2026-12-17
 
 ### Changed
@@ -742,7 +767,8 @@ guard are all unchanged.
   missing; once the codec became pure Kotlin those archives no longer exist, so the
   klib API surface is gated on every build.)
 
-[Unreleased]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.4...HEAD
+[Unreleased]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.5...HEAD
+[0.11.5]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.4...v0.11.5
 [0.11.4]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.3...v0.11.4
 [0.11.3]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.2...v0.11.3
 [0.11.2]: https://github.com/meshtastic/TAKPacket-SDK/compare/v0.11.1...v0.11.2
