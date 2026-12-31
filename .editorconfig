@@ -35,3 +35,7 @@ indent_style = tab
 
 [*.{sh,bash}]
 indent_size = 2
+
+# Compared byte for byte against RouteDataPackage output, which ends without a newline.
+[testdata/route_package/**]
+insert_final_newline = false

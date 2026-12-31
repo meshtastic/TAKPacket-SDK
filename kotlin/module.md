@@ -29,6 +29,7 @@ Receiving reverses it: `TakCompressor.decompress` → `TakPacketV2Data` → `Cot
 | `CotXmlParser` | CoT XML → `TakPacketV2Data` |
 | `CotXmlBuilder` | `TakPacketV2Data` → CoT XML |
 | `TakCompressor` | `TakPacketV2Data` ↔ compressed wire payload (with remarks-aware and stats variants) |
+| `RouteDataPackage` | Decoded route → KML, manifest text and names for an ATAK data package |
 | `CotTypeMapper` | CoT type string ↔ enum, aircraft classification |
 | `AtakPalette` | ATAK's 14-color palette ↔ `Team` enum |
 | `DictionaryProvider` | Selects and loads the embedded zstd dictionaries |

@@ -43,6 +43,11 @@ must never affect any other.
 - ``CotXmlBuilder``
 - ``CotMeshSanitizer``
 
+### ATAK data packages
+
+- ``RouteDataPackage``
+- ``RoutePackage``
+
 ### Compression
 
 - ``TakCompressor``

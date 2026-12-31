@@ -21,6 +21,7 @@ testdata/
   fragment/          golden fragment sets: <case>.inner + <case>.frames + manifest.json (Kotlin-generated, FragmentGoldenTest; verified every run, regenerate with REGENERATE_FRAGMENT_GOLDENS=1)
   sanitizer/         CotMeshSanitizer input/output pairs (outputs Kotlin-generated, CotMeshSanitizerTest; verified every run, regenerate with REGENERATE_SANITIZER_GOLDENS=1)
   malformed/         malformed input test files
+  route_package/     expected RouteDataPackage text for protobuf/route_3wp.pb (hand-written; Kotlin and Swift assert it)
   compression-report.md   Auto-generated size report
 kotlin/              Canonical implementation (Kotlin Toolchain project; full KMP: jvm + js + wasmJs + wasmWasi + 9 native — consumes published org.meshtastic:protobufs)
 swift/               Swift Package (SwiftProtobuf + CZstd)
@@ -29,7 +30,7 @@ typescript/          npm package (protobufjs + zstd-napi)
 csharp/              .NET 9 library (Google.Protobuf + ZstdSharp)
 ```
 
-## Architecture — every platform implements these 6 classes
+## Architecture — every platform implements the first 6 classes
 
 | Class | Responsibility |
 |-------|---------------|
@@ -39,6 +40,7 @@ csharp/              .NET 9 library (Google.Protobuf + ZstdSharp)
 | `CotTypeMapper` | Bidirectional CoT type string <-> enum, aircraft classification |
 | `AtakPalette` | ARGB <-> Team enum bidirectional lookup for the 14 ATAK colors |
 | `CotMeshSanitizer` | CoT-XML hygiene for mesh: `stripNonEssentialForMesh` (drop display-only detail, **preserve voice/marti**) + `normalizeCotXml` (drop `<?xml?>`, collapse inter-tag whitespace). Pure regex; **Kotlin lives in `commonMain`** (so KMP consumers can call it on iOS too). Hoisted from the app strip pipelines so the rules live in one golden-tested place (`testdata/sanitizer/`) and can't drift. |
+| `RouteDataPackage` | Decoded `b-m-r` route -> KML + MissionPackageManifest text and file name (Kotlin and Swift only) |
 
 Plus per-platform: `DictionaryProvider` (loads zstd dicts from resources) and `TakPacketV2Serializer` (Kotlin only — bridges `TakPacketV2Data` <-> Wire-generated proto types).
 
